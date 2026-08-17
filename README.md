@@ -242,39 +242,182 @@ MIT，见 [LICENSE](LICENSE)。
 
 > **Your AI competitive-intelligence radar** — every day it crawls what AI products / capabilities are doing across communities, platforms, papers, and GitHub, dedups, writes deep LLM summaries, synthesizes cross-post insights, and renders a filterable dashboard + daily push + weekly report. Switch tracking direction with one line of `config.TRACK`.
 
-Field-tested (an AI-trading community radar instance, unattended ~19 days): **7 sources · 4,538 raw → 1,083 highlights · 983 `claude -p` deep summaries · 10 daily insights + 3 weekly reports · 1.5 MB dashboard · zero API-key cost.** Free sources (HN + arXiv + GitHub) run out of the box.
+**Highlights**: multi-source aggregation · dedup & accumulate · `claude -p` deep summaries (no API key) · cross-post insights · self-contained offline dashboard · Feishu/webhook push + weekly report · two built-in direction presets · free sources run out of the box.
+
+[Preview](#preview) · [Features](#features-1) · [Why a radar](#why-a-radar) · [Data sources](#data-sources) · [Architecture](#architecture-1) · [Quick start](#quick-start-1) · [Engine](#engine-summary) · [Field-tested](#field-tested-numbers)
+
+---
+
+## Preview
+
+<p align="center">
+  <img src="docs/preview-dashboard.jpeg" alt="AI Intel Radar dashboard" width="720">
+</p>
+
+A real `ai-trading` instance (self-contained single-file HTML dashboard). Top to bottom: **daily-insight card** (overview + clusters with linked posts + pain points + trends + takeaways) → **per-source stats** (1083 posts across X/Reddit/EliteTrader/QuantConnect/TradingView/arXiv/GitHub) + **run-trend sparkline** → filter chips (source / module / tag / keyword) + search + sort → **post-card stream** (structured ①②③ summaries, expandable, cross-source heat badge). Light/dark toggle, offline-openable, hostable on Pages.
+
+---
 
 ## Features
 
-Multi-source fetch · dedup & joint prune · deep LLM summaries (engine: `claude -p` free, or Anthropic API) · cross-post daily insights · self-contained offline dashboard · Feishu/webhook push + weekly report · two built-in direction presets.
+| | Feature | What |
+|---|---|---|
+| 📡 | **Multi-source fetch** | Orchestrator + adapters: Reddit · X · GitHub · arXiv · Hacker News · TradingView · QuantConnect · Xiaohongshu · CSDN · (Discord) |
+| 🧹 | **Dedup & joint prune** | `source:id` dedup, never re-fetch; old posts pruned by heat & post-date, corpus stays sharp |
+| 🧠 | **Deep LLM summaries** | Per post: ①key points ②discussion consensus/disagreement ③actionable takeaway + module/keywords/tags; engine `claude -p` (free) or Anthropic API |
+| 🧭 | **Cross-post daily insights** | Not per-post recap — theme clusters (with linked posts) + pain points + trends + takeaways for your goal |
+| 📊 | **Interactive dashboard** | Self-contained HTML: filter by source/module/tag/keyword, search, cross-source heat sort, time filter, light/dark, run trend |
+| 📅 | **Daily push + weekly report** | Feishu interactive card / generic webhook (Slack/Discord); weekly rollup re-synthesized |
+| 🌐 | **One-click publish** | Push dashboard to GitHub Pages / GitLab Pages |
+| 🎛️ | **Config-driven presets** | Two built-in tracks, switch one line of `TRACK`; theme/sources/queries/lexicon all in `config.py` |
+| ⏱️ | **Schedulable** | launchd / cron / systemd / Windows Task Scheduler, idempotent incremental runs |
 
-## Two built-in tracks (switch `config.TRACK`)
+---
 
-- **`ai-trading`** — AI quant / algo trading / agentic trading / quant tooling
-- **`ai-consumer`** — AI assistants / tools / consumer AI features / AI financial assistants / financial agents
+## Why a radar
 
-## Install as a skill (per agent)
+The AI space ships new products, papers, repos, and community takes every day. Following Reddit / X / arXiv / GitHub / etc. by hand doesn't scale — you can't read it all, remember it, or connect it into "where are competitors heading this week."
 
-Clone into your agent's skills dir (`SKILL.md` follows the common [Agent Skills](https://agentskills.io) spec; the pipeline itself is agent-agnostic Python):
+This skill runs the loop for you daily: fetch across sources, filter dead/off-topic/duplicate, write a deep per-item summary with tags via Claude, synthesize cross-post clusters / pain points / trends / takeaways, render a filterable dashboard, optionally push to IM, and produce a weekly report. Three minutes on the dashboard and you have a lane's intel for the day/week. It **dedups and accumulates** — a long-running, incremental pipeline that gets sharper over time.
 
-| Agent | Global skills dir |
+### Two built-in tracks (switch `config.TRACK`)
+
+| TRACK | Tracks |
 |---|---|
-| Claude Code | `~/.claude/skills/` |
-| Codex | `~/.agents/skills/` |
-| Cursor | `~/.cursor/skills/` |
-| Gemini CLI | `~/.gemini/skills/` |
-| GitHub Copilot | `~/.copilot/skills/` |
-| OpenCode | `~/.config/opencode/skills/` |
+| **`ai-trading`** | AI quant / algo trading / agentic trading / quant tooling |
+| **`ai-consumer`** | AI assistants / tools / consumer AI features / AI financial assistants / financial agents |
+
+Each preset bundles theme wording, modules, enabled sources, per-source queries, relevance lexicon, and a reddit channel allowlist. Add a third lane by copying a preset block (see the note at the end of `config.py`).
+
+---
+
+## Data sources
+
+Per track (**free core** needs no credentials; **AnySearch** tier needs the local AnySearch CLI, see [setup](references/adapters.md); **advanced** needs a self-hosted bot):
+
+**`ai-trading`**
+
+| Source | Tier | What |
+|---|---|---|
+| Hacker News · arXiv · GitHub | free | AI-trading / agentic-trading posts, q-fin RL/LLM papers, ML-trading & backtesting repos |
+| Reddit · X | AnySearch | r/algotrading·quant·mltraders… strategies/agents/pitfalls; AI trading bot/agent/alpha chatter |
+| TradingView · QuantConnect | AnySearch site-search | strategy scripts / LEAN backtests / ML trading |
+
+**`ai-consumer`**
+
+| Source | Tier | What |
+|---|---|---|
+| Hacker News · arXiv · GitHub · RSS | free | AI assistant/copilot products, LLM-agent papers, AI-app repos, quality AI blogs |
+| Reddit · X | AnySearch | r/artificial·machinelearning·LocalLLaMA·openai…; AI assistant/copilot/financial-agent updates |
+| Xiaohongshu · CSDN | AnySearch site-search | Chinese AI assistant/tool/financial-agent practice |
+
+> Discord is reserved as an **advanced** source (needs a self-hosted bot; see `template/fetch_discord.py`).
+
+---
+
+## Architecture
+
+**Orchestrator + adapters** — everything after fetch is source-agnostic, tied together by the `source` field on each record. Add a source with one `fetch_<source>.py` (see [`references/adapters.md`](references/adapters.md)).
+
+```
+fetch.py (orchestrator, per config.TRACK sources)
+  ├─ fetch_hn / fetch_arxiv / fetch_github   (free)      ─┐
+  ├─ fetch_reddit / fetch_x                  (AnySearch)  ├─ unified record → pipeline_common (filter/dedup/trend)
+  ├─ fetch_web_search (tradingview/qc/xhs/csdn)           │        → data/posts.jsonl · seen_ids.json · run_stats.jsonl
+  └─ fetch_discord (advanced, bot)                       ─┘
+      → summarize.py (llm.py: claude -p | Anthropic API)  → prune.py (heat & post-date; no-heat by publish date)
+      → insights.py (clusters/pains/trends/takeaways)      → render.py (digest.md + dashboard.html)
+      → publish.py (GitHub/GitLab Pages)  ·  push.py (webhook/Feishu)  ·  weekly_report.py
+```
+
+---
+
+## Quick start
+
+### 1) Install as a skill (per agent)
+
+Clone into your agent's skills dir (`SKILL.md` follows the common [Agent Skills](https://agentskills.io) spec; auto-triggering depends on the agent, but the pipeline itself is agent-agnostic — see Engine below):
+
+| Agent | Global skills dir | Command |
+|---|---|---|
+| **Claude Code** | `~/.claude/skills/` | `git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.claude/skills/ai-intel-radar` |
+| **Codex** | `~/.agents/skills/` | `git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.agents/skills/ai-intel-radar` |
+| **Cursor** | `~/.cursor/skills/` | `git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.cursor/skills/ai-intel-radar` |
+| **Gemini CLI** | `~/.gemini/skills/` | `git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.gemini/skills/ai-intel-radar` |
+| **GitHub Copilot** | `~/.copilot/skills/` | `git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.copilot/skills/ai-intel-radar` |
+| **OpenCode** | `~/.config/opencode/skills/` | `git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.config/opencode/skills/ai-intel-radar` |
+
+> Project-level install: swap the global path for the in-project dir (e.g. `.claude/skills/`, `.cursor/skills/`, `.agents/skills/`).
+
+### 2) Run
 
 ```bash
-git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.claude/skills/ai-intel-radar
+# Scaffold an instance and pick a track (ai-trading / ai-consumer)
 bash ~/.claude/skills/ai-intel-radar/scripts/new_pipeline.sh ~/my-radar ai-trading
+
+# Run (free sources HN+arXiv+GitHub work immediately; summaries via local claude -p)
 cd ~/my-radar && bash run.sh
+# Weekly report
+bash run_weekly.sh
 ```
+
+Prerequisites: Python 3.9+. Free sources need no key; `reddit/x/tradingview/quantconnect/xiaohongshu/csdn` need the AnySearch CLI; `discord` needs a self-hosted bot.
+
+### 3) Track multiple lanes (parallel instances)
+
+One instance = one `TRACK`. To watch AI-trading **and** consumer-AI at once, clone two:
+
+```bash
+bash scripts/new_pipeline.sh ~/radar-trading  ai-trading
+bash scripts/new_pipeline.sh ~/radar-consumer ai-consumer
+# each has its own bash run.sh; data/dashboards independent, separate schedules & push targets
+```
+
+---
+
+<a name="engine-summary"></a>
 
 ## Engine (no Claude Code? no problem)
 
-`config.ENGINE` = `claude_cli` (default, reuses local Claude login, no API key) or `anthropic_api` (set `ANTHROPIC_API_KEY` in `.env`). The pipeline is plain Python; add another LLM by adding a branch in `llm.py`. See [`references/operations.md`](references/operations.md) §9.
+Summaries/insights/weekly share `llm.py`; switch with one line of `config.ENGINE`:
+
+| ENGINE | When | Needs |
+|---|---|---|
+| **`claude_cli`** (default) | machine has the `claude` CLI (even if you mainly use another agent) | no API key, reuses local Claude login |
+| **`anthropic_api`** | no `claude` CLI / another agent / fixed model | `ANTHROPIC_API_KEY` in `.env`, model from `ANTHROPIC_MODEL` |
+
+> The pipeline is plain Python — `cp -r template ~/my-radar && bash run.sh`, agent-agnostic. To use another LLM (OpenAI-compatible, etc.), add a branch in `llm.py`; nothing else changes. See [`references/operations.md`](references/operations.md) §9.
+
+---
+
+## Field-tested numbers
+
+From an **AI-trading community radar** instance (`ai-trading`, 7 sources, Mon/Wed/Fri 09:00 unattended, ~19 days):
+
+| Metric | Value |
+|---|---|
+| Sources | **7** (Reddit · X · GitHub · arXiv · TradingView · QuantConnect) |
+| Raw fetched → ingested highlights | **4,538 → 1,083** (dead / off-topic / duplicate filtered) |
+| LLM deep summaries | **983** (~91%, ①points ②discussion ③takeaway + tags) |
+| Automated runs | **11** (launchd, across 19 days) |
+| Daily insights / weekly reports | **10 / 3** |
+| Content span | posts est. **2025-08 → 2026-08** (~1 year) |
+| Auto-aggregated | **3,459** keywords · **1,436** tags |
+| Dashboard / summary cost | self-contained ~1.5 MB html / no API-key bill |
+
+---
+
+## Ops rules
+
+Learned the hard way (see [`references/operations.md`](references/operations.md)): `claude -p` timeout sentinel (never bisect) + truncated-array salvage; `source:id` dedup (prune never touches the ledger); run-lock + stale-lock auto-clear; cross-source heat normalization; no-heat sources pruned by publish date.
+
+## Publish & push & weekly (optional)
+
+- **Online dashboard**: `config.PUBLISH_TARGET` = `github_pages` / `gitlab_pages`, credentials in `.env`.
+- **Daily push**: `config.PUSH_PROVIDER` = `webhook` (Slack/Discord) or `feishu`; pushes only when there are new items by default.
+- **Weekly report**: `run_weekly.sh` rolls up a week of insights → synthesize → same channel.
+
+See [`references/publishing.md`](references/publishing.md) and [`references/scheduling.md`](references/scheduling.md) (launchd / cron / systemd / **Windows Task Scheduler**).
 
 ## License
 
