@@ -1,0 +1,11 @@
+# 仓库级忽略。注意 template/.gitignore 另外忽略实例运行产物(data/out/.env)。
+__pycache__/
+*.pyc
+.DS_Store
+# 若有人不慎在 template/ 里跑出运行产物，也一并忽略
+template/data/
+template/out/
+template/.env
+examples/*/data/
+examples/*/out/
+examples/*/.env

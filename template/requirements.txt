@@ -1,0 +1,3 @@
+# 默认源(hn/rss)与摘要引擎(claude -p)只用标准库，无需安装任何东西即可跑通。
+# 仅当启用 github / gitlab_pages / github_pages / webhook / feishu 时需要 requests：
+requests>=2.28

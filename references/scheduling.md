@@ -1,0 +1,77 @@
+# 定时运行
+
+流水线是幂等的（去重台账 + 运行锁），适合定时增量跑。定时任务里设 `CHC_OPEN=0` 禁止自动弹浏览器。
+
+> 通用注意：用户级定时任务在**登录/开机**状态才触发；关机时段错过的**不自动补跑**。需要时手动 `bash run.sh`。
+> 别设太密（`claude -p` 端点被密集重跑会降级，见 `operations.md`）。每周 3 次或每日 1 次通常足够。
+
+## macOS —— launchd
+
+把下面存成 `~/Library/LaunchAgents/com.user.community-digest.plist`，改掉 `<项目路径>`：
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>com.user.community-digest</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/bin/bash</string>
+    <string><项目路径>/run.sh</string>
+  </array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>CHC_OPEN</key><string>0</string>
+    <key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin</string>
+  </dict>
+  <!-- 周一/三/五 09:00；每日就用单个 dict 只留 Hour/Minute -->
+  <key>StartCalendarInterval</key>
+  <array>
+    <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
+    <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
+  </array>
+  <key>StandardOutPath</key><string><项目路径>/data/logs/launchd.out.log</string>
+  <key>StandardErrorPath</key><string><项目路径>/data/logs/launchd.err.log</string>
+</dict></plist>
+```
+
+```bash
+launchctl load  ~/Library/LaunchAgents/com.user.community-digest.plist   # 启用
+launchctl start com.user.community-digest                                # 立即手动触发一次
+launchctl list | grep community-digest                                   # 左列=上次退出码,0=正常
+launchctl unload ~/Library/LaunchAgents/com.user.community-digest.plist  # 停用/改时间前先 unload
+```
+Weekday：0=周日,1=周一,…,6=周六。改时间后需 `unload` 再 `load`。
+
+## Linux —— cron
+
+```bash
+crontab -e
+# 周一/三/五 09:00 跑（CHC_OPEN=0 禁止弹窗；重定向日志）
+0 9 * * 1,3,5 CHC_OPEN=0 /bin/bash /项目路径/run.sh >> /项目路径/data/logs/cron.log 2>&1
+```
+注意 cron 的 PATH 极简，`run.sh` 已在内部补 `PATH`；若 `claude`/`python3` 仍找不到，在 crontab 顶部加 `PATH=...` 或在 run.sh 里写死绝对路径。
+
+## Linux —— systemd timer（更可控，支持 Persistent 补跑）
+
+`~/.config/systemd/user/community-digest.service`：
+```ini
+[Service]
+Type=oneshot
+Environment=CHC_OPEN=0
+WorkingDirectory=/项目路径
+ExecStart=/bin/bash /项目路径/run.sh
+```
+`~/.config/systemd/user/community-digest.timer`：
+```ini
+[Timer]
+OnCalendar=Mon,Wed,Fri 09:00
+Persistent=true      # 关机错过的下次开机补跑一次
+[Install]
+WantedBy=timers.target
+```
+```bash
+systemctl --user enable --now community-digest.timer
+systemctl --user list-timers | grep community-digest
+```
