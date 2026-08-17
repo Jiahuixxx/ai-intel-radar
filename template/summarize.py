@@ -23,9 +23,10 @@ from datetime import date
 
 import config as C
 import pipeline_common as PC
+import llm
 
-BODY_MAX = 1500
-COMMENTS_MAX = 2500
+BODY_MAX = 1200
+COMMENTS_MAX = 1800
 
 
 def _prompt_header() -> str:
@@ -115,28 +116,45 @@ def _extract_json_array(text: str):
                 return obj
         except json.JSONDecodeError:
             pass
-    return None
+    # 打捞：数组被截断（缺右 ]）时，用花括号配对逐个提取**完整**的 {...} 对象，
+    # 救回截断前已完整的条目——这是长输出被截时最常见的失败，能显著降低整批丢失率。
+    objs, depth, start, in_str, esc = [], 0, -1, False, False
+    for k, ch in enumerate(text):
+        if in_str:
+            if esc:
+                esc = False
+            elif ch == "\\":
+                esc = True
+            elif ch == '"':
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            if depth == 0:
+                start = k
+            depth += 1
+        elif ch == "}":
+            if depth > 0:
+                depth -= 1
+                if depth == 0 and start != -1:
+                    try:
+                        o = json.loads(text[start:k + 1])
+                        if isinstance(o, dict):
+                            objs.append(o)
+                    except json.JSONDecodeError:
+                        pass
+                    start = -1
+    return objs or None
 
 
 def _call_claude(prompt: str):
-    cmd = [C.CLAUDE_BIN, "-p", "--output-format", "json"]
-    if C.CLAUDE_MODEL:
-        cmd += ["--model", C.CLAUDE_MODEL]
-    try:
-        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True,
-                           timeout=C.CLAUDE_TIMEOUT_SEC)
-    except subprocess.TimeoutExpired:
-        print("    [warn] claude -p 超时", file=sys.stderr)
+    txt = llm.complete(prompt, C.CLAUDE_TIMEOUT_SEC)
+    if txt == llm.TIMEOUT:
         return "TIMEOUT"          # 哨兵：不再二分（分裂救不了卡顿端点）
-    if r.returncode != 0:
-        print(f"    [warn] claude -p 退出码 {r.returncode}: {r.stderr[:200]}", file=sys.stderr)
+    if txt is None:
         return None
-    try:
-        env = json.loads(r.stdout)
-        result_text = env.get("result", "") if isinstance(env, dict) else ""
-    except json.JSONDecodeError:
-        result_text = r.stdout
-    return _extract_json_array(result_text)
+    return _extract_json_array(txt)
 
 
 def _summarize_batch(batch: list, depth: int = 0) -> dict:

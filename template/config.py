@@ -179,9 +179,15 @@ POSTS_JSONL = os.path.join(DATA_DIR, "posts.jsonl")
 SEEN_IDS_JSON = os.path.join(DATA_DIR, "seen_ids.json")
 RUN_STATS_JSONL = os.path.join(DATA_DIR, "run_stats.jsonl")
 
-# --- 摘要引擎：headless claude（复用登录态，无需 API key）---
+# --- 摘要引擎（summarize/insights/weekly 共用；见 llm.py）---
+#   claude_cli    : headless `claude -p`，复用本机 Claude 登录态，**无需 API key**（默认）
+#   anthropic_api : Anthropic Messages API，填 .env 的 ANTHROPIC_API_KEY（适合没装 claude CLI / 别的 agent）
+ENGINE = "claude_cli"          # claude_cli | anthropic_api
 CLAUDE_BIN = "claude"
-CLAUDE_MODEL = ""
+CLAUDE_MODEL = ""              # 置空=引擎默认；claude_cli 继承登录默认模型，anthropic_api 用下方 ANTHROPIC_MODEL
+ANTHROPIC_MODEL = "claude-sonnet-4-6"    # ENGINE=anthropic_api 且 CLAUDE_MODEL 为空时使用
+ANTHROPIC_API_URL = "https://api.anthropic.com/v1/messages"
+ANTHROPIC_MAX_TOKENS = 4096
 
 # --- 源展示名 ---
 SOURCE_LABELS = {
@@ -240,7 +246,7 @@ QUERY_DELAY_SEC = 2
 QUERY_RETRY = 1
 
 # --- 摘要行为（安全阀，见 references/operations.md）---
-SUMMARY_BATCH = 8
+SUMMARY_BATCH = 5          # 每次调用处理的帖数（调小=输出更短、更不易被截断/解析失败；见 operations.md §8）
 SUMMARY_RETRY = 1
 CLAUDE_TIMEOUT_SEC = 180
 SUMMARY_BUDGET_SEC = 1800

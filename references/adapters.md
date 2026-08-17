@@ -71,3 +71,26 @@
 | 无互动数据（只有标题/正文/时间） | `fetch_rss.py` |
 | REST API + token | `fetch_github.py` |
 | 外部 CLI / 代理 | `fetch_reddit.py` |
+
+---
+
+## 接入 AnySearch CLI（reddit / x / tradingview / quantconnect / xiaohongshu / csdn）
+
+这些源都经 **AnySearch CLI** 抓取（reddit/x 走垂搜，站点源走 general `site:`）。**没接好 = 这几源恒为 0**（适配器会打印 `未找到 AnySearch CLI …，跳过` 并返回空，不影响免密核心 hn/arxiv/github）。
+
+**接入 3 步**：
+1. 安装 AnySearch CLI（一个独立的搜索工具/skill），得到它的 `anysearch_cli.py`。
+2. 把 `config.ANYSEARCH_CLI` 指向该脚本的**绝对路径**（默认 `~/.claude/skills/anysearch/scripts/anysearch_cli.py`）。
+3. 自检：
+   ```bash
+   python3 <ANYSEARCH_CLI> search "AI trading" -m 3          # general 应返回若干 "### N. 标题"
+   python3 template/fetch_reddit.py 2>&1 | tail -3           # 看是否真的抓到（需先 ensure dirs 或经 fetch.py）
+   ```
+
+**为何 reddit/x/tv/qc = 0？逐条排查**：
+- **路径不对/没装** → `ls <ANYSEARCH_CLI>` 不存在。装好并修正 `config.ANYSEARCH_CLI`。
+- **额度耗尽** → 匿名日额度会被多源密集查询跑爆。给 AnySearch 配 key 提额（通常在其自己的 `.env`，如 `~/.claude/skills/anysearch/.env` 的 `ANYSEARCH_API_KEY`）。
+- **query 太窄/相关性过严** → 原始抓到但被 `is_relevant` 全滤掉（看日志 `原始 N | 无关 N`）。放宽预设 `*_queries` 或 `lexicon`；reddit 可往 `reddit_allowlist` 加版块。
+- **垂搜 vs general 传参不同**：reddit/x 传 `-d/-s/--sdp`（见 `fetch_reddit.py`/`fetch_x.py`），站点源**不传** `-d/-s`（见 `fetch_web_search.py`）。自定义时别搞混。
+
+> 不想依赖 AnySearch？把这些源从 TRACK 的 `sources` 里去掉，只留免密的 `hn/arxiv/github`（+可选 `rss`）也能跑出有料的看板。

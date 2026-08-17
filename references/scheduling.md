@@ -99,6 +99,37 @@ systemctl --user list-timers | grep ai-intel-radar
 
 ---
 
+## Windows —— 任务计划程序（Task Scheduler）
+
+`run.sh` 是 bash 脚本，Windows 上需经 **WSL** 或 **Git Bash** 执行；再用「任务计划程序」每天触发。
+
+**方式 A：WSL（推荐，和 Linux 完全一致）**
+- 装好 WSL，在 WSL 里备好 `python3`（以及 `claude` CLI，或改用 API 引擎）；
+- 要么直接用 WSL 内的 cron / systemd（见上文 Linux 两节），要么用 Windows 侧每天调一次：
+  ```bat
+  schtasks /Create /SC DAILY /ST 09:00 /TN ai-intel-radar ^
+    /TR "wsl -e bash -lc 'cd ~/my-radar && AIR_OPEN=0 bash run.sh'"
+  ```
+
+**方式 B：Git Bash**
+- 装 [Git for Windows]，写个 `run.bat`：
+  ```bat
+  @echo off
+  "C:\Program Files\Git\bin\bash.exe" -lc "cd /c/Users/<你>/my-radar && AIR_OPEN=0 bash run.sh"
+  ```
+- 命令行注册每天 09:00：
+  ```bat
+  schtasks /Create /SC DAILY /ST 09:00 /TN ai-intel-radar /TR "C:\path\to\run.bat"
+  ```
+  （或用「任务计划程序」GUI：创建基本任务 → 触发器每天 → 操作=启动 `run.bat`。）
+
+**注意**
+- `claude` CLI 必须在对应 shell 的 PATH 里；不想折腾就把 `config.ENGINE="anthropic_api"` + `.env` 填 `ANTHROPIC_API_KEY`，摘要走纯 API、无需 CLI。
+- 勾选任务属性里的「**不管用户是否登录都运行**」+「唤醒计算机运行此任务」更稳（否则关机/未登录会错过，与 launchd/cron 同理）。
+- 周报同理：另建一个每周五 14:00 的任务指向 `run_weekly.sh`。
+
+---
+
 ## 周报（独立定时）
 
 周报是独立脚本 `run_weekly.sh`（汇总一周洞察 → claude 合成 → 按 `PUSH_PROVIDER` 推送），另配一个定时即可，例如**每周五 14:00**：

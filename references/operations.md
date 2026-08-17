@@ -14,7 +14,8 @@
 | 6 | 无热度源豁免 | RSS 等 heat=0 的源不按热度误删，按发布日清 |
 | 7 | 相关性三层把关 | 负面词 > 白/黑名单 > 反垃圾 > 强信号词；歧义靠负面词收敛 |
 | 8 | 当日残缺 → 会话内 backfill | 端点降级致大批失败时的应急补跑法 |
-| 9 | 可换 Anthropic API | 默认 `claude -p` 免 key；也可换官方 API |
+| 8b | 批量解析失败率高 | 长输出被截 → 降 SUMMARY_BATCH / 缩 body；已内置截断打捞 |
+| 9 | 引擎一键切换 | `config.ENGINE = claude_cli`(免key) / `anthropic_api`(填key) |
 | 10 | 定时错过不自动补 | 关机时段错过的需手动补跑 |
 
 ---
@@ -94,12 +95,27 @@ RSS / 纯站点搜索这类源**没有互动数据**，heat 恒为 0——这**�
 
 > 根因是该时段 `claude -p` 端点超时/降级、与交互会话冲突——非代码 bug。
 
+### 8b. 批量摘要「解析失败率高」（如 8 批挂 7 批、58 抓→18 成功）
+
+这是**长输出被截断**导致 JSON 不完整，最常见于批太大 / body 太长。已内置三重缓解，按需再调：
+
+1. **调小 `config.SUMMARY_BATCH`**（默认已从 8 降到 **5**）——每次输出更短，最不易被截。仍高就再降到 3。
+2. **缩短喂入长度**：`summarize.py` 顶部 `BODY_MAX`（默认 1200）/ `COMMENTS_MAX`（默认 1800）调小。
+3. **截断打捞（已内置）**：`_extract_json_array` 在整数组解析失败时，会用花括号配对**逐个提取截断前已完整的 `{...}` 对象**，把"整批全丢"降为"只丢被截的最后一两条"。
+4. 若用 `anthropic_api` 引擎，调大 `config.ANTHROPIC_MAX_TOKENS`（默认 4096）也能减少截断。
+
+排查：把某批 prompt 存下来手动 `claude -p` 看输出是否被截 / 是否夹带 markdown 说明文字（`_extract_json_array` 会剥 ```​` 围栏，但夹在中间的散文会干扰）。
+
 ---
 
-## 9. 摘要引擎换成 Anthropic API（可选）
+## 9. 摘要引擎：`claude_cli` ↔ `anthropic_api` 一键切换
 
-默认 `claude -p` 复用本机登录态、**无需 API key**，是最省事的路径。若你想用官方 API：
-在 `summarize._call_claude` / `insights._call_claude` 里把 subprocess 换成 `anthropic` SDK 调用（`ANTHROPIC_API_KEY` 从 `.env` 读），返回文本后复用现有的 `_extract_json_*`。安全阀（超时/预算）同样保留。
+摘要/洞察/周报共用 `llm.py`，引擎由 `config.ENGINE` 决定：
+
+- **`claude_cli`（默认）**：headless `claude -p`，复用本机 Claude 登录态，**无需 API key**。需机器上装了 `claude` CLI。
+- **`anthropic_api`**：走 Anthropic Messages API。没装 `claude` CLI（或用别的 agent）时用它——`config.ENGINE = "anthropic_api"`，`.env` 填 `ANTHROPIC_API_KEY`，模型取 `CLAUDE_MODEL` 或 `ANTHROPIC_MODEL`（默认 `claude-sonnet-4-6`），可调 `ANTHROPIC_MAX_TOKENS`。
+
+两种引擎都保留同一套安全阀（超时哨兵 / 预算 / 截断打捞），切换只改 `config.ENGINE` 一行。要接其它 LLM（OpenAI 兼容端点等）：在 `llm.py` 加一个 `_your_engine(prompt, timeout)` 分支即可，其余管道不用动。
 
 ---
 

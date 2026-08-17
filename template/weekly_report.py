@@ -22,6 +22,7 @@ import sys
 from datetime import date, datetime, timedelta
 
 import config as C
+import llm
 import push  # 复用发送器与看板 URL
 
 
@@ -121,24 +122,10 @@ def _extract_json_object(text: str):
 
 
 def _call_claude(prompt: str):
-    cmd = [C.CLAUDE_BIN, "-p", "--output-format", "json"]
-    if C.CLAUDE_MODEL:
-        cmd += ["--model", C.CLAUDE_MODEL]
-    try:
-        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True,
-                           timeout=getattr(C, "WEEKLY_TIMEOUT_SEC", 300))
-    except subprocess.TimeoutExpired:
-        print("    [warn] weekly claude -p 超时", file=sys.stderr)
+    txt = llm.complete(prompt, getattr(C, "WEEKLY_TIMEOUT_SEC", 300))
+    if txt is None or txt == llm.TIMEOUT:
         return None
-    if r.returncode != 0:
-        print(f"    [warn] weekly claude -p 退出码 {r.returncode}", file=sys.stderr)
-        return None
-    try:
-        env = json.loads(r.stdout)
-        result_text = env.get("result", "") if isinstance(env, dict) else ""
-    except json.JSONDecodeError:
-        result_text = r.stdout
-    return _extract_json_object(result_text)
+    return _extract_json_object(txt)
 
 
 def _span(start_date, ref_date):

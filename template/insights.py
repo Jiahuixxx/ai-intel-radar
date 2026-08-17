@@ -18,6 +18,7 @@ from collections import Counter
 from datetime import date
 
 import config as C
+import llm
 
 SUMMARY_TRIM = 160
 
@@ -103,24 +104,10 @@ def _extract_json_object(text: str):
 
 
 def _call_claude(prompt: str):
-    cmd = [C.CLAUDE_BIN, "-p", "--output-format", "json"]
-    if C.CLAUDE_MODEL:
-        cmd += ["--model", C.CLAUDE_MODEL]
-    try:
-        r = subprocess.run(cmd, input=prompt, capture_output=True, text=True,
-                           timeout=getattr(C, "INSIGHTS_TIMEOUT_SEC", C.CLAUDE_TIMEOUT_SEC))
-    except subprocess.TimeoutExpired:
-        print("    [warn] insights claude -p 超时", file=sys.stderr)
+    txt = llm.complete(prompt, getattr(C, "INSIGHTS_TIMEOUT_SEC", C.CLAUDE_TIMEOUT_SEC))
+    if txt is None or txt == llm.TIMEOUT:   # 超时/失败都当无结果，交由上层重试
         return None
-    if r.returncode != 0:
-        print(f"    [warn] insights claude -p 退出码 {r.returncode}: {r.stderr[:200]}", file=sys.stderr)
-        return None
-    try:
-        env = json.loads(r.stdout)
-        result_text = env.get("result", "") if isinstance(env, dict) else ""
-    except json.JSONDecodeError:
-        result_text = r.stdout
-    return _extract_json_object(result_text)
+    return _extract_json_object(txt)
 
 
 def main() -> int:

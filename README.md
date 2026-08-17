@@ -1,60 +1,179 @@
-[English](#english) | 中文
+简体中文 | [English](#english)
 
-# AI Intel Radar · AI 竞品情报雷达
+# AI-Intel-Radar · AI 情报洞察看板
 
-一个 **Claude Code skill**：持续追踪「AI 产品/能力在各社区·平台·论文·GitHub 上的动向」，抓热帖/新论文/高星仓库 → LLM 深度摘要打标 → 去重沉淀 + 联合清理 → 每日日报 + 可交互看板 + 每周周报。**内置两个方向预设**（`ai-trading` / `ai-consumer`），切一行 `config.TRACK` 即换赛道。
+> **你的 AI 竞品情报雷达** —— 每天自动把「AI 产品/能力在各社区·平台·论文·GitHub 上的动向」抓回来、去重、LLM 深度摘要、跨帖洞察，落成一个能筛选搜索的看板 + 每日推送 + 每周周报。改一行 `config.TRACK` 切换追踪方向。
 
-实测（一个 AI 量化社区雷达实例，无人值守约 19 天）：**7 个数据源 · 4,538 篇原始抓取过滤成 1,083 篇精华 · 983 篇 `claude -p` 深度摘要 · 10 份每日洞察 + 3 份周报 · 单文件看板 1.5MB · 摘要零 API key 费用**。免密源（HN+arXiv+GitHub）开箱即跑。
+![License](https://img.shields.io/badge/License-MIT-blue.svg)
+![Python](https://img.shields.io/badge/Python-3.9%2B-blue)
+![Claude Code](https://img.shields.io/badge/Claude%20Code-skill-8A2BE2)
+![Agent Skills](https://img.shields.io/badge/Agent%20Skills-spec-000000)
+![Engine](https://img.shields.io/badge/LLM-claude--p%20%7C%20Anthropic%20API-ff6b4f)
+![Stars](https://img.shields.io/github/stars/Jiahuixxx/ai-intel-radar?style=social)
 
-## 为什么要一个"雷达"，而不是自己刷
+**卖点**：多源聚合 · 去重沉淀 · `claude -p` 深度摘要（免 API key）· 跨帖洞察 · 自包含离线看板 · 飞书/webhook 推送 + 周报 · 两个内置方向预设 · 免密源开箱即跑。
+
+[产品预览](#产品预览) · [功能](#功能) · [为什么要一个雷达](#为什么要一个雷达) · [数据源](#数据源) · [架构](#架构) · [快速开始](#快速开始) · [接入 AI](#接入-ai摘要引擎) · [实测数据](#实测数据) · [运维](#运维规则)
+
+---
+
+## 产品预览
+
+> 📸 截图待补——把看板 `out/dashboard.html` 和日报 `digest_<日期>.md` 的截图发我，我放进 `docs/` 并在此嵌入。占位如下（放好同名文件即自动显示）：
+
+<!-- ![看板总览](docs/preview-dashboard.png) -->
+<!-- ![每日洞察卡](docs/preview-insight.png) -->
+<!-- ![飞书推送卡片](docs/preview-feishu.png) -->
+
+看板长这样（文字描述，截图补上前先看这个）：顶部**每日洞察卡**（概述 + 聚类挂关联帖 + 痛点 + 趋势 + 对你的启示）→ **运行趋势小图** + 分源统计 → **来源/方向/标签/关键词** 筛选条 + 搜索框 + 排序下拉 → 帖子卡片流（①②③ 结构化摘要、可展开、跨源综合热度徽标）。浅/深色一键切换，纯静态离线可开。
+
+---
+
+## 功能
+
+| | 功能 | 说明 |
+|---|---|---|
+| 📡 | **多源抓取** | 编排器 + 适配器：Reddit · X · GitHub · arXiv · Hacker News · TradingView · QuantConnect · 小红书 · CSDN · (Discord) |
+| 🧹 | **去重沉淀 + 联合清理** | `source:id` 命名空间去重、抓过的不重抓；旧帖按 热度 & 发帖时间 联合淘汰，库越攒越精 |
+| 🧠 | **LLM 深度摘要** | 每帖 ①原帖要点 ②讨论共识/分歧 ③可操作结论 + 分类/关键词/标签；引擎可切 `claude -p`(免key) / Anthropic API |
+| 🧭 | **跨帖每日洞察** | 不是逐条复述——聚类主题(挂关联帖) + 核心痛点 + 趋势 + 对你目标的落地启示 |
+| 📊 | **可交互看板** | 自包含单 html：来源/方向/标签/关键词筛选、搜索、跨源综合热度排序、时间筛选、浅深色、运行趋势 |
+| 📅 | **每日推送 + 每周周报** | 飞书交互卡片 / 通用 webhook（Slack/Discord/企业微信）；周报汇总一周洞察再合成 |
+| 🌐 | **一键发布** | 看板推 GitHub Pages / GitLab Pages，手机可开 |
+| 🎛️ | **配置驱动 + 预设** | 两个内置方向预设，切一行 `TRACK`；主题/源/查询/词表全在 `config.py` |
+| ⏱️ | **可定时** | launchd / cron / systemd / Windows Task Scheduler，幂等增量跑 |
+
+---
+
+## 为什么要一个雷达
 
 AI 赛道每天都有新产品、新论文、新开源项目、社区里新的吐槽和玩法。靠人天天刷 Reddit / X / arXiv / GitHub / 小红书，刷不完、记不住、更串不起"这周竞品到底在往哪走"。
 
-这个 skill 的做法：**让流水线每天替你把一个方向的动向走一遍——多源抓取、过滤僵尸/跑题/重复、用 Claude 逐条写深度摘要并打标、再跨帖合成出"今日聚类 / 痛点 / 趋势 / 对我们的启示"，落成一个能筛选搜索排序的看板，并按需推到飞书 + 每周一份周报。** 你花 3 分钟看看板，就掌握了一个赛道一天/一周的情报。
+这个 skill 的做法：**让流水线每天替你把一个方向的动向走一遍**——多源抓取、过滤僵尸/跑题/重复、用 Claude 逐条写深度摘要并打标、再跨帖合成出"今日聚类 / 痛点 / 趋势 / 对我们的启示"，落成一个能筛选搜索排序的看板，并按需推到飞书 + 每周一份周报。你花 3 分钟看看板，就掌握了一个赛道一天/一周的情报。
 
-它会**去重沉淀**：抓过、摘要成功的不再重复处理；旧帖按热度 & 发帖时间联合淘汰，库越攒越精。
+它**去重沉淀**：抓过、摘要成功的不再重复处理；旧帖按热度 & 发帖时间联合淘汰，是**每天增量跑、越攒越精**的长期情报管道。
 
-## 两个内置方向（切 `config.TRACK`）
+### 两个内置方向（切 `config.TRACK` 一行）
 
-| TRACK | 追什么 | 默认源 |
+| TRACK | 追什么 |
+|---|---|
+| **`ai-trading`** | AI 量化 / 智能交易 / Agentic trading / 量化工具 |
+| **`ai-consumer`** | AI 助手 / AI 工具 / C 端 AI 功能 / AI 金融助手 / 金融 Agent |
+
+每个预设都打包好了：主题措辞、内容分类、启用源、各源查询词、相关性词表、reddit 频道白名单。想加第三个方向（如「AI 编程助手」「AI 医疗」），照抄一个预设块改名即可（`config.py` 末尾有说明）。
+
+---
+
+## 数据源
+
+按 TRACK 罗列各自启用的爬虫源（**免密核心**无需任何凭证；**AnySearch** 类需本机 AnySearch CLI，见 [接入说明](references/adapters.md#接入-anysearch-cliredditxtradingviewquantconnectxiaohongshucsdn)；**进阶**需自建 bot）：
+
+**`ai-trading`（AI 量化）**
+
+| 源 | 类型 | 抓取内容 |
 |---|---|---|
-| **`ai-trading`** | AI 量化 / 智能交易 / Agentic trading / 量化工具 | HN · arXiv · GitHub · Reddit · X · TradingView · QuantConnect |
-| **`ai-consumer`** | AI 助手 / AI 工具 / C 端 AI 功能 / AI 金融助手 / 金融 Agent | HN · RSS · arXiv · GitHub · Reddit · X · 小红书 · CSDN |
+| Hacker News | 免密 | AI trading / agentic trading / 量化工具 热帖 |
+| arXiv | 免密 | q-fin.TR + RL/LLM/multi-agent 交易论文 |
+| GitHub | 免密(token 可选) | ML/LLM trading、回测框架 高星仓库 |
+| Reddit | AnySearch | r/algotrading·quant·mltraders… 的策略/Agent/踩坑 |
+| X/Twitter | AnySearch | AI trading bot / agent / alpha 讨论 |
+| TradingView · QuantConnect | AnySearch 站点搜索 | 策略脚本 / LEAN 回测 / ML 交易 |
 
-每个预设都打包好了：主题措辞、内容分类、启用源、各源查询词、相关性词表。想加第三个方向（如「AI 编程助手」），照抄一个预设块改名即可（config 末尾有说明）。
+**`ai-consumer`（C 端 AI）**
+
+| 源 | 类型 | 抓取内容 |
+|---|---|---|
+| Hacker News · arXiv · GitHub | 免密 | AI 助手/copilot 产品、LLM agent 论文、AI app 仓库 |
+| RSS | 免密 | 高质量 AI 博客（默认含 Simon Willison） |
+| Reddit | AnySearch | r/artificial·machinelearning·LocalLLaMA·openai… |
+| X/Twitter | AnySearch | AI assistant / copilot / financial agent 动态 |
+| 小红书 · CSDN | AnySearch 站点搜索 | 中文 AI 助手/工具/金融 agent 实践 |
+
+> Discord 作为**进阶源**预留（需自建 bot 并拉进服务器，见 `template/fetch_discord.py`）。
+
+---
+
+## 架构
+
+「**编排器 + 适配器**」——抓取后各阶段源无关，靠记录里的 `source` 字段贯通。接新源只写一个 `fetch_<source>.py`（见 [`references/adapters.md`](references/adapters.md)）。
+
+```
+fetch.py (编排器,按 config.TRACK 的 sources)             data/
+   ├─ fetch_hn / fetch_arxiv / fetch_github  ┐ 免密           raw/raw_<源>_<日期>.json  每源当日抓取
+   ├─ fetch_reddit / fetch_x                 ├─ 统一记录 ─→   posts.jsonl               累积唯一真源(按id去重)
+   ├─ fetch_web_search (tradingview/qc/       │  经 pipeline_   seen_ids.json             去重台账(仅摘要成功者)
+   │                    xiaohongshu/csdn)     │  common 过滤    run_stats.jsonl           每次运行趋势
+   └─ fetch_discord (进阶,需bot)             ┘  /去重/趋势     insights/…                每日洞察 + weekly/ 周报
+        │
+   summarize.py  → LLM 深度摘要+打标 (llm.py：claude -p 或 Anthropic API)
+   prune.py      → 联合清理：之前沉淀过的(seen)不重抓；旧帖按 热度 & 发帖时间 淘汰；无热度源按发布日
+   insights.py   → 跨帖合成 (概述 / 聚类挂关联帖 / 痛点 / 趋势 / 落地启示)
+   render.py     → out/digest_<日期>.md + out/dashboard.html (自包含可交互看板)
+   publish.py    → GitHub / GitLab Pages (可选)   push.py → webhook / 飞书卡片 (可选)
+   weekly_report.py → 汇总一周洞察→合成→飞书/webhook 周报 (run_weekly.sh)
+```
+
+---
 
 ## 快速开始
 
-```bash
-# 1. 作为 Claude Code skill 安装
-git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.claude/skills/ai-intel-radar
+### 1) 装成 skill —— 各 agent 的安装路径
 
-# 2. 脚手架一个实例并选方向
+克隆到你所用 agent 的 skills 目录即可（`SKILL.md` 用通用 [Agent Skills](https://agentskills.io) 规范；能否自动触发取决于该 agent 支持度，但**流水线本身与 agent 无关**，见下方"接入 AI"）：
+
+| Agent | 全局 skills 目录 | 安装命令 |
+|---|---|---|
+| **Claude Code** | `~/.claude/skills/` | `git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.claude/skills/ai-intel-radar` |
+| **Codex** | `~/.agents/skills/` | `git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.agents/skills/ai-intel-radar` |
+| **Cursor** | `~/.cursor/skills/` | `git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.cursor/skills/ai-intel-radar` |
+| **Gemini CLI** | `~/.gemini/skills/` | `git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.gemini/skills/ai-intel-radar` |
+| **GitHub Copilot** | `~/.copilot/skills/` | `git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.copilot/skills/ai-intel-radar` |
+| **OpenCode** | `~/.config/opencode/skills/` | `git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.config/opencode/skills/ai-intel-radar` |
+
+> 项目级安装：把上面的全局路径换成项目内对应目录（如 `.claude/skills/`、`.cursor/skills/`、`.agents/skills/`）。
+
+### 2) 跑起来
+
+```bash
+# 脚手架一个实例并选方向（ai-trading / ai-consumer）
 bash ~/.claude/skills/ai-intel-radar/scripts/new_pipeline.sh ~/my-radar ai-trading
 
-# 3. 跑（免密源 HN+arXiv+GitHub 直接可跑，用本机 claude -p 做摘要）
+# 跑（免密源 HN+arXiv+GitHub 直接可跑，用本机 claude -p 做摘要）
 cd ~/my-radar && bash run.sh
+# 周报
+bash run_weekly.sh
 ```
 
-前置：Python 3.9+、本机装了 Claude Code（提供 `claude -p`）。**免密源无需任何 API key。**
-`reddit / x / tradingview / quantconnect / 小红书 / csdn` 需要本机 [AnySearch CLI]；`discord` 需自建 bot（进阶，见 `template/fetch_discord.py`）。
-装好后也可直接在 Claude Code 里说「帮我搭个 AI 量化竞品情报雷达」，Claude 会读 `SKILL.md` 自动实例化。
+前置：Python 3.9+。免密源无需任何 key；`reddit/x/tradingview/quantconnect/xiaohongshu/csdn` 需 AnySearch CLI；`discord` 需自建 bot。
 
-> **不用 Claude Code 也能用。** 流水线本身是纯 Python 脚本、与 agent 无关——任何能跑 Python 的机器 `cp -r template ~/my-radar && cd ~/my-radar && bash run.sh` 就能跑。唯一和 Claude Code 绑定的是**摘要引擎 `claude -p`**（复用其登录态、免 API key）。
-> - 机器上有 `claude` CLI（哪怕你主力用别的 agent）→ 直接可用。
-> - 没有 `claude` CLI → 把摘要引擎换成 Anthropic API（或任意 LLM），改 `summarize.py`/`insights.py`/`weekly_report.py` 里的 `_call_claude` 约 10 行，见 [`references/operations.md`](references/operations.md) §9。
-> - 想让**别的 agent**（Cursor / Codex / Gemini CLI 等）把它当"skill"自动识别 → clone 进该 agent 的 skills 目录（如 `.cursor/skills/`、`~/.codex/…/skills`）。`SKILL.md` 用的是通用 [Agent Skills](https://agentskills.io) 规范，但能否自动触发取决于该 agent 的支持程度。
+### 3) 同时追多个方向（并行实例）
 
-## 一次运行你会得到什么
+一个实例对应一个 `TRACK`。想同时盯 AI 量化**和** C 端 AI，就克隆两份并行跑：
 
-- **`out/dashboard.html`** —— 自包含可交互看板：顶部每日洞察卡（概述 + 聚类挂关联帖 + 痛点 + 趋势 + 对你的启示）、运行趋势、按 来源/方向/标签/关键词 筛选、搜索、跨源综合热度排序、浅深色。离线可开、可直接托管。
-- **`out/digest_<日期>.md`** —— 当日新增表格（标题·来源·方向·①②③摘要·关键词·标签·发布·链接·互动）。
-- **`data/posts.jsonl`** —— 去重累积的唯一真源。
-- **周报**（`run_weekly.sh`）—— 汇总一周洞察，claude 合成周度总结，推飞书/webhook。
+```bash
+bash scripts/new_pipeline.sh ~/radar-trading  ai-trading
+bash scripts/new_pipeline.sh ~/radar-consumer ai-consumer
+# 各自 bash run.sh；数据/看板互不干扰，各配各的定时与推送目标
+```
+
+---
+
+## 接入 AI（摘要引擎）
+
+摘要/洞察/周报共用 `llm.py`，引擎由 `config.ENGINE` 一行切换 —— **不用 Claude Code 也能跑**：
+
+| ENGINE | 何时用 | 需要 |
+|---|---|---|
+| **`claude_cli`（默认）** | 机器上有 `claude` CLI（哪怕主力用别的 agent） | 无 API key，复用本机 Claude 登录态 |
+| **`anthropic_api`** | 没装 `claude` CLI / 用别的 agent / 想固定模型 | `.env` 填 `ANTHROPIC_API_KEY`，模型取 `ANTHROPIC_MODEL` |
+
+> 流水线本身是纯 Python，`cp -r template ~/my-radar && bash run.sh` 即可，与 agent 无关。要接其它 LLM（OpenAI 兼容端点等），在 `llm.py` 加一个分支即可，其余管道不动。详见 [`references/operations.md`](references/operations.md) §9。
+
+---
 
 ## 实测数据
 
-来自用它跑的一个 **AI 量化社区雷达**实例（`ai-trading` 方向，7 源，周一/三/五 09:00 无人值守，约 19 天）：
+来自用它跑的一个 **AI 量化社区雷达**实例（`ai-trading`，7 源，周一/三/五 09:00 无人值守，约 19 天）：
 
 | 指标 | 数值 |
 |---|---|
@@ -76,35 +195,33 @@ cd ~/my-radar && bash run.sh
 | 每天耗时 | 无人值守；看板 3 分钟读完 | 1+ 小时翻帖 |
 | 摘要 | 每条 LLM ①②③ 结构化 + 标签 | 无 / 凭印象 |
 | 情报连续性 | 跨帖聚类 + 趋势图 + 周报长期沉淀 | 单点信息，串不起来 |
-| 成本 | `claude -p`，无 API key 费用 | 你的时间 |
 
-## 数据源（分级）
+---
 
-| 源 | 依赖 | 状态 |
-|---|---|---|
-| Hacker News · arXiv · GitHub | 无（github token 可选） | **免密核心**，开箱即跑 |
-| Reddit · X | [AnySearch CLI] | 社交热帖，带互动数据；缺依赖优雅跳过 |
-| TradingView · QuantConnect · 小红书 · CSDN | [AnySearch CLI] | `site:` 站点搜索，无互动数据 |
-| Discord | bot token | **进阶**，预留接口 stub，需自建 bot |
+## 运维规则
 
-接新源只写一个 `fetch_<source>.py`（约 60 行），见 [`references/adapters.md`](references/adapters.md)。
+用故障换来的规则（详见 [`references/operations.md`](references/operations.md)）：
 
-## 沉淀下来的运维规则（本项目的真正价值）
-
-来自同架构长期在线运行、用故障换来的规则（详见 [`references/operations.md`](references/operations.md)）：
-
-- **`claude -p` 超时防护**：超时→哨兵、整批留待下次、**绝不二分**（分裂只会指数爆炸）；全局时间预算兜底。
-- **去重沉淀 + 联合清理**：`source:id` 去重，摘要成功才入 `seen`、之后不再重抓；`prune` 按热度 & 发帖时间联合淘汰；无热度源按发布日清；prune 不动去重台账（否则被重抓）。
+- **`claude -p` 三道安全阀**：超时→哨兵、整批留待下次、**绝不二分**；解析失败最多二分一层 + **截断打捞**（数组被截时逐个救回完整对象）；全局时间预算兜底。
+- **去重沉淀 + 联合清理**：`source:id` 去重、抓过不重抓；`prune` 按热度 & 发帖时间联合淘汰；无热度源按发布日清；prune 不动去重台账。
 - **运行锁 + 陈旧锁(>3h)自动清**：防并发、防某次卡死永久阻塞后续定时。
-- **跨源热度归一化**：不同源热度尺度天差地别，按"源内百分位"排序才公平。
+- **跨源热度归一化**：按"源内百分位"排序，避免某源霸榜。
+- **批量解析失败率高**？调小 `SUMMARY_BATCH`（默认已 5）/ 缩 body，见 operations.md §8b。
 
 ## 发布 & 推送 & 周报（可选）
 
-- **在线看板**：`config.PUBLISH_TARGET` 设 `github_pages` / `gitlab_pages`，凭证填 `.env`。
-- **每日推送**：`config.PUSH_PROVIDER` 设 `webhook`（Slack/Discord/企业微信）或 `feishu`（交互卡片）；默认仅当日有新增才推。
-- **每周周报**：`run_weekly.sh` 汇总一周洞察 → claude 合成 → 同渠道推送。
+- **在线看板**：`config.PUBLISH_TARGET` = `github_pages` / `gitlab_pages`，凭证填 `.env`。
+- **每日推送**：`config.PUSH_PROVIDER` = `webhook`（Slack/Discord/企业微信）或 `feishu`（交互卡片）；默认仅当日有新增才推。
+- **每周周报**：`run_weekly.sh` 汇总一周洞察 → 合成 → 同渠道推送。
 
-详见 [`references/publishing.md`](references/publishing.md) 与 [`references/scheduling.md`](references/scheduling.md)（定时）。
+详见 [`references/publishing.md`](references/publishing.md) 与 [`references/scheduling.md`](references/scheduling.md)（含 launchd / cron / systemd / **Windows Task Scheduler**）。
+
+## References
+
+- [`references/adapters.md`](references/adapters.md) — 适配器契约 + 接新源 + **接入 AnySearch CLI**
+- [`references/operations.md`](references/operations.md) — 全部运维规则 + 引擎切换 + 排障
+- [`references/scheduling.md`](references/scheduling.md) — 定时（四平台）
+- [`references/publishing.md`](references/publishing.md) — 发布(Pages) 与推送(webhook/飞书)
 
 ## License
 
@@ -114,65 +231,45 @@ MIT，见 [LICENSE](LICENSE)。
 
 <a name="english"></a>
 
-[中文](#) | English
+[简体中文](#) | English
 
-# AI Intel Radar
+# AI-Intel-Radar
 
-A **Claude Code skill** that continuously tracks what AI products / competitors / capabilities are doing across communities, platforms, papers, and GitHub — fetch top posts / new papers / trending repos → deep LLM summaries with tags → dedup + joint prune → daily digest + interactive dashboard + weekly report. **Two built-in direction presets** (`ai-trading` / `ai-consumer`); switch one line of `config.TRACK` to change lanes.
+> **Your AI competitive-intelligence radar** — every day it crawls what AI products / capabilities are doing across communities, platforms, papers, and GitHub, dedups, writes deep LLM summaries, synthesizes cross-post insights, and renders a filterable dashboard + daily push + weekly report. Switch tracking direction with one line of `config.TRACK`.
 
-Field-tested (an AI-trading community radar instance, unattended for ~19 days): **7 sources · 4,538 raw posts filtered to 1,083 highlights · 983 `claude -p` deep summaries · 10 daily insights + 3 weekly reports · a 1.5 MB dashboard file · zero API-key cost.** Free sources (HN + arXiv + GitHub) run out of the box.
+Field-tested (an AI-trading community radar instance, unattended ~19 days): **7 sources · 4,538 raw → 1,083 highlights · 983 `claude -p` deep summaries · 10 daily insights + 3 weekly reports · 1.5 MB dashboard · zero API-key cost.** Free sources (HN + arXiv + GitHub) run out of the box.
 
-## Why a radar instead of scrolling yourself
+## Features
 
-The AI space ships new products, papers, repos, and community takes every day. Manually following Reddit / X / arXiv / GitHub / etc. doesn't scale — you can't read it all, remember it, or connect it into "where are competitors actually heading this week."
-
-This skill runs the loop for you daily: **fetch across sources, filter dead/off-topic/duplicate, write a deep per-item summary with tags via Claude, synthesize cross-post clusters / pain points / trends / takeaways, render a filterable dashboard, optionally push to IM, and produce a weekly report.** Three minutes on the dashboard and you've got a lane's intel for the day/week. It **dedups and accumulates** — nothing is re-processed, old items are pruned by heat & post-date.
+Multi-source fetch · dedup & joint prune · deep LLM summaries (engine: `claude -p` free, or Anthropic API) · cross-post daily insights · self-contained offline dashboard · Feishu/webhook push + weekly report · two built-in direction presets.
 
 ## Two built-in tracks (switch `config.TRACK`)
 
-| TRACK | Tracks | Default sources |
-|---|---|---|
-| **`ai-trading`** | AI quant / algo trading / agentic trading / quant tooling | HN · arXiv · GitHub · Reddit · X · TradingView · QuantConnect |
-| **`ai-consumer`** | AI assistants / tools / consumer AI features / AI financial assistants / financial agents | HN · RSS · arXiv · GitHub · Reddit · X · Xiaohongshu · CSDN |
+- **`ai-trading`** — AI quant / algo trading / agentic trading / quant tooling
+- **`ai-consumer`** — AI assistants / tools / consumer AI features / AI financial assistants / financial agents
 
-Each preset bundles theme wording, content modules, enabled sources, per-source queries, and a relevance lexicon. Add a third lane by copying a preset block.
+## Install as a skill (per agent)
 
-## Quick Start
+Clone into your agent's skills dir (`SKILL.md` follows the common [Agent Skills](https://agentskills.io) spec; the pipeline itself is agent-agnostic Python):
+
+| Agent | Global skills dir |
+|---|---|
+| Claude Code | `~/.claude/skills/` |
+| Codex | `~/.agents/skills/` |
+| Cursor | `~/.cursor/skills/` |
+| Gemini CLI | `~/.gemini/skills/` |
+| GitHub Copilot | `~/.copilot/skills/` |
+| OpenCode | `~/.config/opencode/skills/` |
 
 ```bash
-# 1. Install as a Claude Code skill
 git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.claude/skills/ai-intel-radar
-
-# 2. Scaffold an instance and pick a track
 bash ~/.claude/skills/ai-intel-radar/scripts/new_pipeline.sh ~/my-radar ai-trading
-
-# 3. Run (free sources HN+arXiv+GitHub work immediately; summaries via local claude -p)
 cd ~/my-radar && bash run.sh
 ```
 
-Prerequisites: Python 3.9+, Claude Code (`claude -p`). Free sources need no API key. `reddit/x/tradingview/quantconnect/xiaohongshu/csdn` need the AnySearch CLI; `discord` needs a self-hosted bot (advanced).
+## Engine (no Claude Code? no problem)
 
-> **You don't need Claude Code.** The pipeline is plain agent-agnostic Python — any machine with Python can `cp -r template ~/my-radar && cd ~/my-radar && bash run.sh`. The only Claude-Code-specific piece is the **summary engine `claude -p`** (reuses its login, no API key). No `claude` CLI? Swap the engine to the Anthropic API (or any LLM) — ~10 lines in `_call_claude` across `summarize.py`/`insights.py`/`weekly_report.py`, see [`references/operations.md`](references/operations.md) §9. To have **another agent** (Cursor / Codex / Gemini CLI) auto-discover it as a skill, clone into that agent's skills dir (e.g. `.cursor/skills/`); `SKILL.md` follows the common [Agent Skills](https://agentskills.io) spec, though auto-triggering depends on the agent.
-
-## Field-tested numbers
-
-From an **AI-trading community radar** instance (`ai-trading`, 7 sources, Mon/Wed/Fri 09:00 unattended, ~19 days):
-
-| Metric | Value |
-|---|---|
-| Sources | **7** (Reddit · X · GitHub · arXiv · TradingView · QuantConnect) |
-| Raw → ingested highlights | **4,538 → 1,083** |
-| LLM deep summaries | **983** (~91%) |
-| Automated runs / daily insights / weekly reports | **11 / 10 / 3** |
-| Content span | posts est. **2025-08 → 2026-08** (~1 year) |
-| Auto-aggregated | **3,459** keywords · **1,436** tags |
-| Dashboard / summary cost | self-contained ~1.5 MB html / no API-key bill |
-
-Switch `TRACK` and the same code runs the same playbook for the consumer-AI lane, or any lane you define.
-
-## Hardened operational rules (the real value)
-
-See [`references/operations.md`](references/operations.md): `claude -p` timeout sentinel (never bisect), run-lock + stale-lock auto-clear, `source:id` dedup (prune never touches the ledger), cross-source heat normalization, no-heat sources pruned by publish date.
+`config.ENGINE` = `claude_cli` (default, reuses local Claude login, no API key) or `anthropic_api` (set `ANTHROPIC_API_KEY` in `.env`). The pipeline is plain Python; add another LLM by adding a branch in `llm.py`. See [`references/operations.md`](references/operations.md) §9.
 
 ## License
 
