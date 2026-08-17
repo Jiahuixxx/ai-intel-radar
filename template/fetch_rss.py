@@ -46,7 +46,7 @@ def _localname(tag: str) -> str:
 
 
 def _fetch_feed(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "community-highlights-crawler"})
+    req = urllib.request.Request(url, headers={"User-Agent": "ai-intel-radar"})
     with urllib.request.urlopen(req, timeout=30) as r:
         return r.read()
 

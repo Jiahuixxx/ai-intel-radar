@@ -1,6 +1,6 @@
 # 数据源适配器：契约与如何新增
 
-流水线是「**编排器 + 适配器**」架构：`fetch.py` 按 `config.ENABLED_SOURCES` 跑各源适配器，每个适配器只管「抓取 + 解析成统一结构」；其后 summarize / prune / insights / render / push **完全源无关**，靠记录里的 `source` 字段贯通。**接新平台 = 只写一个 `fetch_<source>.py`。**
+流水线是「**编排器 + 适配器**」架构：`fetch.py` 按当前 `config.TRACK` 预设的 `sources`（摊到 `config.ENABLED_SOURCES`）跑各源适配器，每个适配器只管「抓取 + 解析成统一结构」；其后 summarize / prune / insights / render / push **完全源无关**，靠记录里的 `source` 字段贯通。**接新平台 = 只写一个 `fetch_<source>.py`。**
 
 ---
 
@@ -34,13 +34,17 @@
 
 | 源 | 文件 | 依赖 | 说明 |
 |---|---|---|---|
-| `hn` | `fetch_hn.py` | 无（stdlib） | Hacker News Algolia API，免 key。**默认源** |
-| `rss` | `fetch_rss.py` | 无（stdlib） | 通用 RSS/Atom，无互动数据 → heat=0（NO_HEAT）。**默认源** |
-| `github` | `fetch_github.py` | `requests` | REST search，高星仓库当精华帖；token 放 `.env` 的 `GITHUB_TOKEN`（可选） |
-| `reddit` | `fetch_reddit.py` | AnySearch CLI | 绕过 reddit 403；含 `postid_time` 反推发帖时间。**可选** |
-| `web` | `fetch_web_search.py` | AnySearch CLI | `site:<域>` 通用站点搜索，无互动数据。**可选** |
+| `hn` | `fetch_hn.py` | 无（stdlib） | Hacker News Algolia API，免 key。**免密核心** |
+| `arxiv` | `fetch_arxiv.py` | `requests` | arXiv 官方 API，免 key；论文当精华帖，heat=0（NO_HEAT）。**免密核心** |
+| `github` | `fetch_github.py` | `requests` | REST search，高星仓库当精华帖；token 放 `.env` 的 `GITHUB_TOKEN`（可选）。**免密核心** |
+| `rss` | `fetch_rss.py` | 无（stdlib） | 通用 RSS/Atom，无互动数据 → heat=0（NO_HEAT） |
+| `reddit` | `fetch_reddit.py` | AnySearch CLI | 绕过 reddit 403；含 `postid_time` 反推发帖时间 |
+| `x` | `fetch_x.py` | AnySearch CLI | X/Twitter x_top，带 likes/RT/replies/views；反垃圾见 `SPAM_TERMS` |
+| `tradingview`·`quantconnect`·`xiaohongshu`·`csdn` | `fetch_web_search.py` | AnySearch CLI | `site:<域>` 站点搜索（配置在 `WEB_CFG`），无互动数据（NO_HEAT） |
+| `discord` | `fetch_discord.py` | bot token | **进阶 stub**：需自建 bot 并拉进服务器，默认跳过；预留接口见文件顶部 |
 
-> **AnySearch 依赖**：`reddit` / `web` 源依赖本机 AnySearch CLI（`config.ANYSEARCH_CLI` 指向其 `anysearch_cli.py`）。未安装时这两个适配器打印警告并返回空，**不影响默认源**。密集查询会耗尽匿名额度，可在 AnySearch 侧配 key 提额。
+> **AnySearch 依赖**：`reddit` / `x` / 各 `WEB_CFG` 站点源依赖本机 AnySearch CLI（`config.ANYSEARCH_CLI`）。未安装时这些适配器打印警告并返回空，**不影响免密核心源（hn/arxiv/github）**。密集查询会耗尽匿名额度，可在 AnySearch 侧配 key 提额。
+> **Discord**：公开服务器无法匿名爬，需 bot；`fetch_discord.py` 是预留接口 stub，按其顶部说明补全。
 
 ---
 
@@ -51,9 +55,9 @@
 - 无互动数据：`heat = 0`，并把 `"<yoursource>"` 加进 `config.NO_HEAT_SOURCES`。
 - 逐条按 `PC.is_relevant / PC.is_dead / seen` 过滤（照抄 `fetch_hn.py` 的循环即可）。
 
-**2. 在 `fetch.py` 的 `_register()` 里注册**：`ADAPTERS["<yoursource>"] = fetch_<yoursource>.run`（可选源建议按 `ENABLED_SOURCES` 条件导入，避免缺依赖拖垮默认路径）。
+**2. 在 `fetch.py` 的 `_register()` 里注册**：`ADAPTERS["<yoursource>"] = fetch_<yoursource>.run`（可选源建议按 `ENABLED_SOURCES` 条件导入，避免缺依赖拖垮免密核心路径）。
 
-**3. 在 `config.py`** 加 `"<yoursource>"` 到 `ENABLED_SOURCES`、加 `SOURCE_LABELS` 展示名、以及该源的查询配置。
+**3. 在 `config.py`** 把 `"<yoursource>"` 加进目标 TRACK 预设的 `sources`、在 `SOURCE_LABELS` 加展示名、在预设里加该源的查询配置（`<yoursource>_queries` 或 `web_cfg`）。无互动数据的源记得进 `NO_HEAT_SOURCES`。
 
 > `summarize` 会自动读取当天所有 `raw_*_<date>.json`；`render` 的卡片 meta 行对未知源有通用兜底分支（`<Label> · <channel>`），无需改渲染即可显示。要为新源定制 meta 展示，在 `summarize._meta_line` 与 `render.py` 的 metaLine 分支各加一条即可。
 

@@ -25,12 +25,21 @@ def _register():
     ADAPTERS["hn"] = fetch_hn.run
     import fetch_rss
     ADAPTERS["rss"] = fetch_rss.run
+    if "arxiv" in C.ENABLED_SOURCES:
+        import fetch_arxiv
+        ADAPTERS["arxiv"] = fetch_arxiv.run
     if "github" in C.ENABLED_SOURCES:
         import fetch_github
         ADAPTERS["github"] = fetch_github.run
     if "reddit" in C.ENABLED_SOURCES:
         import fetch_reddit
         ADAPTERS["reddit"] = fetch_reddit.run
+    if "x" in C.ENABLED_SOURCES:
+        import fetch_x
+        ADAPTERS["x"] = fetch_x.run
+    if "discord" in C.ENABLED_SOURCES:
+        import fetch_discord
+        ADAPTERS["discord"] = fetch_discord.run
     if any(s == "web" or s in getattr(C, "WEB_CFG", {}) for s in C.ENABLED_SOURCES):
         import fetch_web_search
         for _src in getattr(C, "WEB_CFG", {}):

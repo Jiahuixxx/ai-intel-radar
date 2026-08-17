@@ -110,16 +110,47 @@ def build_text(day: str, stat: dict, insight: dict, posts: list) -> str:
     return "\n".join(lines)
 
 
-def _push_webhook(text: str) -> int:
+# --- 可复用发送器（push.py 与 weekly_report.py 共用）------------------------
+def webhook_send(text: str) -> bool:
+    """POST 纯文本到 WEBHOOK_URL；同时带 text(Slack/企业微信) 与 content(Discord) 键。"""
     url = envcfg.get("WEBHOOK_URL")
     if not url:
-        print("[push] 未配置 WEBHOOK_URL，跳过。", file=sys.stderr); return 0
-    # 同时带 text(Slack/企业微信) 与 content(Discord) 键，尽量通用
+        print("[push] 未配置 WEBHOOK_URL，跳过。", file=sys.stderr); return False
     try:
         r = requests.post(url, json={"text": text, "content": text}, timeout=20)
     except requests.RequestException as e:
-        print(f"[push] webhook 异常: {e}", file=sys.stderr); return 0
+        print(f"[push] webhook 异常: {e}", file=sys.stderr); return False
     print(f"[push] webhook 已发送（HTTP {r.status_code}）。")
+    return True
+
+
+def feishu_send_card(card: dict) -> bool:
+    """换 tenant_access_token → 发飞书 interactive 卡片。凭证从 .env 读；未配置返回 False。"""
+    app_id = envcfg.get("FEISHU_APP_ID")
+    app_secret = envcfg.get("FEISHU_APP_SECRET")
+    domain = (envcfg.get("FEISHU_DOMAIN", "https://open.feishu.cn")).rstrip("/")
+    chat_id = envcfg.get("FEISHU_CHAT_ID")
+    if not app_id or not app_secret or not chat_id:
+        print("[push] 未配置 FEISHU_APP_ID/SECRET/CHAT_ID，跳过。", file=sys.stderr); return False
+    try:
+        tr = requests.post(f"{domain}/open-apis/auth/v3/tenant_access_token/internal",
+                           json={"app_id": app_id, "app_secret": app_secret}, timeout=20).json()
+        if tr.get("code") != 0:
+            print(f"[push] 取飞书 token 失败: {tr}", file=sys.stderr); return False
+        token = tr["tenant_access_token"]
+        r = requests.post(f"{domain}/open-apis/im/v1/messages", params={"receive_id_type": "chat_id"},
+                          headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+                          json={"receive_id": chat_id, "msg_type": "interactive",
+                                "content": json.dumps(card, ensure_ascii=False)}, timeout=20).json()
+    except Exception as e:  # noqa: BLE001
+        print(f"[push] 飞书发送异常: {e}", file=sys.stderr); return False
+    ok = r.get("code") == 0
+    print(f"[push] 已推送到飞书 {chat_id}" if ok else f"[push] 飞书错误: {r}")
+    return ok
+
+
+def _push_webhook(text: str) -> int:
+    webhook_send(text)
     return 0
 
 
@@ -151,26 +182,7 @@ def _feishu_card(day, stat, insight, posts, url):
 
 
 def _push_feishu(day, stat, insight, posts) -> int:
-    app_id = envcfg.get("FEISHU_APP_ID")
-    app_secret = envcfg.get("FEISHU_APP_SECRET")
-    domain = (envcfg.get("FEISHU_DOMAIN", "https://open.feishu.cn")).rstrip("/")
-    chat_id = envcfg.get("FEISHU_CHAT_ID")
-    if not app_id or not app_secret or not chat_id:
-        print("[push] 未配置 FEISHU_APP_ID/SECRET/CHAT_ID，跳过。", file=sys.stderr); return 0
-    try:
-        tr = requests.post(f"{domain}/open-apis/auth/v3/tenant_access_token/internal",
-                           json={"app_id": app_id, "app_secret": app_secret}, timeout=20).json()
-        if tr.get("code") != 0:
-            print(f"[push] 取飞书 token 失败: {tr}", file=sys.stderr); return 0
-        token = tr["tenant_access_token"]
-        card = _feishu_card(day, stat, insight, posts, _dashboard_url(day))
-        r = requests.post(f"{domain}/open-apis/im/v1/messages", params={"receive_id_type": "chat_id"},
-                          headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
-                          json={"receive_id": chat_id, "msg_type": "interactive",
-                                "content": json.dumps(card, ensure_ascii=False)}, timeout=20).json()
-    except Exception as e:  # noqa: BLE001
-        print(f"[push] 飞书发送异常: {e}", file=sys.stderr); return 0
-    print(f"[push] 已推送到飞书 {chat_id}" if r.get("code") == 0 else f"[push] 飞书错误: {r}")
+    feishu_send_card(_feishu_card(day, stat, insight, posts, _dashboard_url(day)))
     return 0
 
 

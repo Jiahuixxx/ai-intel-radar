@@ -28,7 +28,7 @@ def _search(keyword: str) -> list:
     url = f"{API}?{params}"
     for attempt in range(C.QUERY_RETRY + 1):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "community-highlights-crawler"})
+            req = urllib.request.Request(url, headers={"User-Agent": "ai-intel-radar"})
             with urllib.request.urlopen(req, timeout=30) as r:
                 return _json.loads(r.read().decode("utf-8")).get("hits", [])
         except Exception:  # noqa: BLE001

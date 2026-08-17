@@ -81,6 +81,9 @@ def is_dead(post: dict, source: str) -> bool:
         return False
     if source == "github":
         return (post.get("engagement", {}) or {}).get("stars", 0) < C.GITHUB_MIN_STARS
+    min_views = getattr(C, "SOURCE_MIN_VIEWS", {}).get(source)
+    if min_views and (post.get("engagement", {}) or {}).get("views", 0) < min_views:
+        return True   # 如 X：浏览量过低=零触达，判死
     min_heat = C.SOURCE_MIN_HEAT.get(source, C.MIN_HEAT)
     if post.get("heat", 0) < min_heat:
         return True

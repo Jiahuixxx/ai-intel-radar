@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# 社区精华帖流水线：抓取 → 摘要 → 清理 → 洞察 → 渲染 → 发布 → 推送
+# AI 竞品情报雷达 · 主流水线：抓取 → 摘要 → 清理 → 洞察 → 渲染 → 发布 → 推送
+# （周报是独立的 run_weekly.sh）
 # 手动运行：bash run.sh
 set -euo pipefail
 
@@ -40,7 +41,7 @@ PY="$(command -v python3)"
   echo "===== done $(date '+%F %T') ====="
 } 2>&1 | tee -a "$LOG"
 
-# 跑完自动打开看板（macOS）。定时任务里设 CHC_OPEN=0 可禁用弹窗。
-if [ "${CHC_OPEN:-1}" != "0" ] && command -v open >/dev/null 2>&1; then
+# 跑完自动打开看板（macOS）。定时任务里设 AIR_OPEN=0 可禁用弹窗。
+if [ "${AIR_OPEN:-1}" != "0" ] && command -v open >/dev/null 2>&1; then
   open "$DIR/out/dashboard.html" || true
 fi

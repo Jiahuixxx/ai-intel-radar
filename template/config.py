@@ -1,187 +1,277 @@
 # -*- coding: utf-8 -*-
 """
-config.py —— 社区精华帖流水线 · 全局配置（唯一需要改的文件）。
+config.py —— AI 竞品情报雷达 · 全局配置（唯一需要改的文件）。
 
-所有可调项集中在此，fetch / summarize / prune / insights / render / publish / push 共享。
-默认这份配置就能跑：抓 Hacker News + 两个 RSS 源，无需任何 API key / 外部依赖。
-把它改成你自己的社区/信息源，即可为任意主题生成日报 + 可交互看板。
+这套流水线专门用于**追踪 AI 产品/能力在各社区·平台·论文·GitHub 上的动向**。
+你要调的只有三件事：
+  1. TRACK             —— 选一个内置方向预设（ai-trading / ai-consumer），或自定义第三个
+  2. 预设里的 sources  —— 需要哪些源头（reddit/x/github/arxiv/tradingview/…）
+  3. 预设里的 queries + lexicon —— 要爬哪个方向的 AI 能力（查询词 + 相关性把关词）
 
-【最少要改这几处】
-  1. PROJECT_TITLE / SUMMARY_DOMAIN / INSIGHT_FOCUS —— 主题措辞（喂给 LLM + 看板标题）
-  2. MODULES                                        —— 你的内容分类维度
-  3. ENABLED_SOURCES + 各源的 *_QUERIES / *_FEEDS   —— 抓哪里、搜什么
-  4. RELEVANCE_LEXICON（可留空=不过滤）             —— 相关性把关词
+去重沉淀、联合清理、摘要、洞察、看板、发布、飞书推送、周报——都已内置，无需改。
 """
 import os
 
-# ---------------------------------------------------------------------------
-# 路径（一般不用改）
-# ---------------------------------------------------------------------------
+# ===========================================================================
+# 一、选方向：切换这一行即可（两个内置预设见下方 TRACKS）
+# ===========================================================================
+TRACK = "ai-trading"      # ai-trading | ai-consumer
+
+# ===========================================================================
+# 二、方向预设（每个预设打包：主题措辞 + 分类 + 启用源 + 各源查询 + 相关性词表）
+#     想加第三个方向？照抄一个块改名即可（见文末「自定义 TRACK」）。
+# ===========================================================================
+TRACKS = {
+    # ------------------------------------------------------------------ #
+    # 方向 A：AI 量化 / AI trading / 智能交易 / Agentic trading / 量化工具
+    #   源：reddit / X / TradingView / QuantConnect / GitHub / arXiv / (discord 进阶)
+    # ------------------------------------------------------------------ #
+    "ai-trading": {
+        "title": "AI 量化情报雷达",
+        "domain": "AI 量化 / 智能交易 / Agentic trading",
+        "insight_focus": "对做 AI 量化产品/策略的启示",
+        "modules": ["AI量化/策略", "Agentic交易", "量化工具/平台", "痛点/风险"],
+        # 免密核心源 hn/arxiv/github 无需任何配置即可跑；reddit/x/tv/qc 需 AnySearch CLI
+        "sources": ["hn", "arxiv", "github", "reddit", "x", "tradingview", "quantconnect"],
+        "hn_queries": [
+            ("AI量化/策略", "AI trading strategy"),
+            ("Agentic交易", "agentic trading LLM agent"),
+            ("量化工具/平台", "algorithmic trading framework backtesting"),
+            ("痛点/风险", "algo trading overfitting live trading"),
+        ],
+        "rss_feeds": [],
+        "github_queries": [
+            ("AI量化/策略", "machine learning trading"),
+            ("Agentic交易", "LLM trading agent"),
+            ("量化工具/平台", "backtesting framework engine"),
+            ("痛点/风险", "reinforcement learning trading"),
+        ],
+        "reddit_queries": [
+            ("AI量化/策略", "AI LLM machine learning trading strategy"),
+            ("Agentic交易", "AI agent autonomous trading experiment"),
+            ("量化工具/平台", "algo trading platform backtesting tool broker API"),
+            ("痛点/风险", "why algo trading hard overfitting losing money"),
+        ],
+        "x_queries": [
+            ("AI量化/策略", "AI trading bot alpha"),
+            ("Agentic交易", "LLM trading agent autonomous"),
+            ("量化工具/平台", "python backtesting quant framework"),
+            ("痛点/风险", "quant strategy alpha decay overfitting"),
+        ],
+        "arxiv_queries": [
+            ("AI量化/策略", 'cat:q-fin.TR AND (abs:"reinforcement learning" OR abs:"deep learning" OR abs:"machine learning")'),
+            ("Agentic交易", '(abs:"multi-agent" OR abs:"agentic" OR abs:"LLM agent") AND (abs:trading OR abs:"stock market" OR abs:financial)'),
+            ("量化工具/平台", '(abs:backtesting OR abs:"limit order book" OR abs:"trading system") AND (cat:q-fin.TR OR cat:q-fin.CP)'),
+            ("AI量化/策略", '(abs:"large language model" OR abs:"LLM") AND (abs:trading OR abs:financial OR abs:portfolio)'),
+        ],
+        "web_cfg": {   # AnySearch general site: 搜索；无互动数据（NO_HEAT）
+            "tradingview": [("量化工具/平台", "strategy backtest results"), ("AI量化/策略", "AI machine learning strategy")],
+            "quantconnect": [("量化工具/平台", "LEAN backtesting data"), ("Agentic交易", "machine learning trading algorithm")],
+        },
+        "lexicon": [
+            "algo trading", "algorithmic trading", "quant", "quantitative", "systematic trading",
+            "trading strategy", "trading bot", "trading agent", "agentic trading", "ai trading",
+            "backtest", "backtesting", "sharpe", "drawdown", "mean reversion", "momentum",
+            "statistical arbitrage", "market making", "machine learning", "deep learning",
+            "reinforcement learning", "llm trading", "autonomous trading", "quantconnect",
+            "backtrader", "vectorbt", "freqtrade", "alpha", "order book", "market microstructure",
+        ],
+        "negative": [
+            "quantization", "quantize", "quantized", "kv cache", "kv-cache",
+            "$qnt", "quant network", "qnt price", "quant coin", "quant token",
+        ],
+    },
+
+    # ------------------------------------------------------------------ #
+    # 方向 B：AI 助手 / AI 工具 / AI 伴随 / C 端 AI 功能 / AI 金融助手 / 金融 Agent
+    #   源：reddit / X / GitHub / arXiv / 小红书 / CSDN / (discord 进阶)
+    # ------------------------------------------------------------------ #
+    "ai-consumer": {
+        "title": "C 端 AI 产品情报雷达",
+        "domain": "面向 C 端的 AI 助手 / AI 工具 / AI 金融助手",
+        "insight_focus": "对做 C 端 AI 助手/金融 Agent 产品的启示",
+        "modules": ["AI助手/工具", "C端AI功能", "AI金融/Agent", "痛点/需求"],
+        "sources": ["hn", "rss", "arxiv", "github", "reddit", "x", "xiaohongshu", "csdn"],
+        "hn_queries": [
+            ("AI助手/工具", "AI assistant app"),
+            ("C端AI功能", "AI copilot consumer product"),
+            ("AI金融/Agent", "AI financial assistant agent"),
+            ("痛点/需求", "AI chatbot limitations problems"),
+        ],
+        "rss_feeds": [
+            ("C端AI功能", "https://simonwillison.net/atom/everything/"),
+        ],
+        "github_queries": [
+            ("AI助手/工具", "AI assistant app"),
+            ("AI金融/Agent", "financial AI agent"),
+            ("C端AI功能", "LLM chatbot application"),
+        ],
+        "reddit_queries": [
+            ("AI助手/工具", "best AI assistant app daily use"),
+            ("AI金融/Agent", "AI financial assistant robo advisor"),
+            ("痛点/需求", "AI assistant frustrating limitations"),
+        ],
+        "x_queries": [
+            ("AI助手/工具", "AI assistant copilot launch"),
+            ("AI金融/Agent", "AI financial agent fintech"),
+            ("C端AI功能", "consumer AI app feature"),
+        ],
+        "arxiv_queries": [
+            ("AI助手/工具", '(abs:"LLM agent" OR abs:"personal assistant" OR abs:"conversational agent") AND (abs:user OR abs:application)'),
+            ("AI金融/Agent", '(abs:"financial" OR abs:"finance") AND (abs:"large language model" OR abs:"LLM agent" OR abs:"advisor")'),
+        ],
+        "web_cfg": {
+            "xiaohongshu": [("C端AI功能", "AI 助手 工具 推荐"), ("AI金融/Agent", "AI 理财 助手")],
+            "csdn": [("AI助手/工具", "AI agent 应用 实践"), ("AI金融/Agent", "金融 大模型 agent")],
+        },
+        "lexicon": [
+            "ai assistant", "ai copilot", "copilot", "ai agent", "llm agent", "chatbot",
+            "ai app", "ai companion", "assistant app", "personal assistant", "voice assistant",
+            "rag", "agentic", "financial assistant", "robo advisor", "robo-advisor",
+            "fintech", "金融助手", "ai 助手", "ai 理财", "智能助手", "大模型应用",
+        ],
+        "negative": [
+            "real estate agent", "insurance agent", "travel agent", "free agent",
+        ],
+    },
+}
+
+# ===========================================================================
+# 三、把选中的预设摊到模块级变量（下面这些被各脚本读取，一般不用动）
+# ===========================================================================
+_T = TRACKS[TRACK]
+PROJECT_TITLE = _T["title"]
+SUMMARY_DOMAIN = _T["domain"]
+INSIGHT_FOCUS = _T["insight_focus"]
+MODULES = _T["modules"]
+ENABLED_SOURCES = _T["sources"]
+HN_QUERIES = _T.get("hn_queries", [])
+RSS_FEEDS = _T.get("rss_feeds", [])
+GITHUB_QUERIES = _T.get("github_queries", [])
+THEME_QUERIES = _T.get("reddit_queries", [])     # reddit 适配器读 THEME_QUERIES
+X_QUERIES = _T.get("x_queries", [])
+ARXIV_QUERIES = _T.get("arxiv_queries", [])
+WEB_CFG = _T.get("web_cfg", {})
+RELEVANCE_LEXICON = _T.get("lexicon", [])
+NEGATIVE_TERMS = _T.get("negative", [])
+
+# ===========================================================================
+# 四、共享配置（与方向无关，一般不用动）
+# ===========================================================================
+# --- 路径 ---
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
 RAW_DIR = os.path.join(DATA_DIR, "raw")
 LOG_DIR = os.path.join(DATA_DIR, "logs")
 INSIGHTS_DIR = os.path.join(DATA_DIR, "insights")
+WEEKLY_DIR = os.path.join(INSIGHTS_DIR, "weekly")
 OUT_DIR = os.path.join(BASE_DIR, "out")
+POSTS_JSONL = os.path.join(DATA_DIR, "posts.jsonl")
+SEEN_IDS_JSON = os.path.join(DATA_DIR, "seen_ids.json")
+RUN_STATS_JSONL = os.path.join(DATA_DIR, "run_stats.jsonl")
 
-POSTS_JSONL = os.path.join(DATA_DIR, "posts.jsonl")          # 唯一累积数据源（按 id 去重）
-SEEN_IDS_JSON = os.path.join(DATA_DIR, "seen_ids.json")      # 去重台账（仅成功摘要者入账）
-RUN_STATS_JSONL = os.path.join(DATA_DIR, "run_stats.jsonl")  # 每次运行趋势日志
-
-# ---------------------------------------------------------------------------
-# 主题措辞 —— 决定 LLM 摘要/洞察的口吻，以及看板文案。改成你的领域即可。
-# ---------------------------------------------------------------------------
-PROJECT_TITLE = "社区精华看板"                 # 看板 <h1>
-SUMMARY_DOMAIN = "技术社区"                      # 喂给 LLM："你是<SUMMARY_DOMAIN>内容分析助手"
-# 洞察卡里"落地启示"那一块的标题与视角（例：某产品团队可写"对我们产品路线的启示"）。
-INSIGHT_FOCUS = "对你的目标（如产品方向 / 研究选题 / 内容选题）的启示"
-
-# 你的内容分类维度（module）。摘要时 LLM 会从中选 1-2 个；看板按此做筛选与统计。
-MODULES = ["深度好文", "工具/项目", "观点/趋势", "问题/踩坑"]
-
-# ---------------------------------------------------------------------------
-# 摘要引擎：headless Claude（复用本机 `claude` 登录态，无需 API key）
-# 也可改用 Anthropic API，见 references/operations.md。
-# ---------------------------------------------------------------------------
+# --- 摘要引擎：headless claude（复用登录态，无需 API key）---
 CLAUDE_BIN = "claude"
-CLAUDE_MODEL = ""          # 置空=继承默认模型；省 token 可设 "claude-sonnet-4-6"
+CLAUDE_MODEL = ""
 
-# ---------------------------------------------------------------------------
-# 启用的数据源 & 展示名
-#   默认 ["hn", "rss"]：零凭证、零外部依赖，任何人可直接跑通。
-#   github：只需一个只读 token（放 .env 的 GITHUB_TOKEN，可选，匿名亦可但限流低）。
-#   reddit / web_search：依赖本机 AnySearch CLI（可选），见 references/adapters.md。
-# ---------------------------------------------------------------------------
-ENABLED_SOURCES = ["hn", "rss"]
-
+# --- 源展示名 ---
 SOURCE_LABELS = {
-    "hn": "Hacker News",
-    "rss": "RSS",
-    "github": "GitHub",
-    "reddit": "Reddit",
-    "web": "Web",
+    "hn": "Hacker News", "rss": "RSS", "github": "GitHub", "reddit": "Reddit",
+    "x": "X/Twitter", "arxiv": "arXiv", "tradingview": "TradingView",
+    "quantconnect": "QuantConnect", "xiaohongshu": "小红书", "csdn": "CSDN",
+    "discord": "Discord",
 }
+# 无互动数据的源（heat 恒 0）：arxiv + rss + discord + 所有 WEB_CFG 站点 → 跳过热度过滤/清理，仅相关性把关
+NO_HEAT_SOURCES = ["arxiv", "rss", "discord"] + list(WEB_CFG.keys())
 
-# 无互动数据的源（heat 恒为 0，不是"冷门"信号）→ 跳过热度过滤/清理，仅靠相关性把关。
-NO_HEAT_SOURCES = ["rss"]
-
-# ---------------------------------------------------------------------------
-# 各源的查询 / 订阅配置
-# ---------------------------------------------------------------------------
-# Hacker News（Algolia API，无需 key）。(module, keyword)
-HN_QUERIES = [
-    ("工具/项目", "AI agent framework"),
-    ("工具/项目", "open source LLM tool"),
-    ("深度好文", "how we built"),
-    ("观点/趋势", "AI coding assistant"),
-    ("问题/踩坑", "lessons learned production"),
-]
-HN_MIN_POINTS = 20         # HN 分数下限（低于视为低热）
-
-# RSS / Atom 订阅源（标题 / 链接 / 摘要 / 发布时间；无互动数据 → heat=0）
-RSS_FEEDS = [
-    ("观点/趋势", "https://hnrss.org/frontpage"),           # HN 头版 RSS（演示用，稳定）
-    ("深度好文", "https://simonwillison.net/atom/everything/"),  # 一个高质量技术博客示例
-]
-RSS_MAX_ITEMS = 20         # 每个 feed 取最新 N 条
-
-# GitHub（REST search；仓库当"精华帖"，star/fork 即热度）。(module, keyword)
-GITHUB_QUERIES = [
-    ("工具/项目", "AI agent framework"),
-    ("工具/项目", "LLM application"),
-]
-GITHUB_MIN_STARS = 50
-GITHUB_PER_PAGE = 10
-
-# Reddit（可选，需 AnySearch CLI）。(module, keyword)
-THEME_QUERIES = [
-    ("深度好文", "best resources guide"),
-    ("问题/踩坑", "common mistakes lessons"),
-]
-# Web 通用站点搜索（可选，需 AnySearch general）。site -> [(module, keyword), ...]
-WEB_CFG = {
-    # "example.com": [("观点/趋势", "your keyword")],
-}
-
-# AnySearch CLI（仅 reddit / web 源需要；默认源不依赖它）
+# --- AnySearch CLI（reddit/x/web 站点搜索需要；hn/arxiv/github 免密不需要）---
 ANYSEARCH_CLI = os.path.expanduser("~/.claude/skills/anysearch/scripts/anysearch_cli.py")
 ANYSEARCH_DOMAIN = "social_media"
 ANYSEARCH_SUB_DOMAIN = "social_media.social_media"
 ANYSEARCH_MAX_RESULTS = 10
 
-# reddit 频道白名单/黑名单（channel = 版块名，命中白名单直接判相关；黑名单直接剔除）
-ALLOWLIST_SOURCES = ["reddit"]      # 哪些源启用"频道白名单"机制
-CHANNEL_ALLOWLIST = set()           # 例：{"machinelearning", "programming"}
-CHANNEL_BLOCKLIST = set()           # 例：{"某个跑题版块"}
+# --- arXiv API（免密）---
+ARXIV_API = "http://export.arxiv.org/api/query"
+ARXIV_MAX_RESULTS = 12
+ARXIV_DELAY_SEC = 3
 
-# ---------------------------------------------------------------------------
-# 相关性过滤（把无关帖挡在库外）
-# ---------------------------------------------------------------------------
-# 强信号词：标题/正文命中任一才放行。**留空 = 不做相关性过滤（默认，方便先跑起来）。**
-# 你聚焦某主题时，填几个强信号词能显著提升信噪比。
-RELEVANCE_LEXICON = []
+# --- HN / GitHub / RSS ---
+HN_MIN_POINTS = 20
+GITHUB_MIN_STARS = 30
+GITHUB_PER_PAGE = 10
+RSS_MAX_ITEMS = 20
 
-# 负面词：命中任一直接剔除（优先级最高，消同形歧义/垃圾）。
-NEGATIVE_TERMS = []
+# --- X/Twitter 热度 & 反垃圾 ---
+X_MIN_HEAT = 60
+X_MIN_VIEWS = 1000
+X_SPAM_TERMS = [
+    "comment the", "like and repost", "rt & follow", "drop a ", "i'll dm", "dm me",
+    "giving away", "giveaway", "follow me", "link in bio", "join my", "telegram",
+    "signals group", "guaranteed", "100x", "1000x", "financial freedom",
+]
 
-# 反垃圾：仅对 SPAM_SOURCES 内的源生效（如社交源的涨粉/荐单话术）。
-SPAM_SOURCES = ["web"]
-SPAM_TERMS = ["follow me", "link in bio", "giveaway", "dm me", "join my", "telegram"]
+def x_heat(likes, retweets, replies, bookmarks, views):
+    return int(likes) + 2 * int(retweets) + 2 * int(replies) + int(bookmarks) + int(views) // 1000
 
-# ---------------------------------------------------------------------------
-# 过滤阈值
-# ---------------------------------------------------------------------------
-HEAT_WEIGHTS = (1, 2)      # heat = score*1 + comments*2（保留"低赞高评论"的争议好帖）
-MIN_HEAT = 20              # 通用热度下限
-MIN_COMMENTS_FLOOR = 0     # 评论下限（reddit 用；0=不卡）
-# 各源单独的热度下限（覆盖 MIN_HEAT）；未列出的源用 MIN_HEAT。
-SOURCE_MIN_HEAT = {"hn": HN_MIN_POINTS, "reddit": 20}
+# --- 频道白/黑名单（reddit）+ 反垃圾源 ---
+ALLOWLIST_SOURCES = ["reddit"]
+CHANNEL_ALLOWLIST = set()
+CHANNEL_BLOCKLIST = set()
+SPAM_SOURCES = ["x"]
+SPAM_TERMS = X_SPAM_TERMS
 
-# 抓取行为
-QUERY_DELAY_SEC = 2        # query 间隔（缓解限流）
-QUERY_RETRY = 1            # 失败重试次数
+# --- 过滤阈值 ---
+HEAT_WEIGHTS = (1, 2)          # heat = score + 2*comments
+MIN_HEAT = 20
+MIN_COMMENTS_FLOOR = 0
+SOURCE_MIN_HEAT = {"hn": HN_MIN_POINTS, "reddit": 20, "x": X_MIN_HEAT}
+SOURCE_MIN_VIEWS = {"x": X_MIN_VIEWS}   # 浏览量下限（仅对有 views 的源）
 
-# 摘要行为（安全阀，详见 references/operations.md）
-SUMMARY_BATCH = 8          # 每次 claude -p 处理的帖数
+QUERY_DELAY_SEC = 2
+QUERY_RETRY = 1
+
+# --- 摘要行为（安全阀，见 references/operations.md）---
+SUMMARY_BATCH = 8
 SUMMARY_RETRY = 1
-CLAUDE_TIMEOUT_SEC = 180   # summarize 单批超时（健康调用 <60s）
-SUMMARY_BUDGET_SEC = 1800  # summarize 全局时间预算(30min)，超出剩余帖留待下次，防跑飞
-INSIGHTS_TIMEOUT_SEC = 300 # insights 单次大 prompt 超时（单独配，不被 summarize 短超时连累）
+CLAUDE_TIMEOUT_SEC = 180
+SUMMARY_BUDGET_SEC = 1800
+INSIGHTS_TIMEOUT_SEC = 300
+INSIGHTS_MIN_TODAY = 5
+INSIGHTS_MAX_POSTS = 25
+KEYWORD_TOP_N = 30
 
-# 洞察
-INSIGHTS_MIN_TODAY = 5     # 当日新增不足此数则并入全库分析，保证有料
-INSIGHTS_MAX_POSTS = 25    # 洞察分析帖数封顶（取热度最高，控 prompt 规模，越小越不易超时）
-
-# 渲染
-KEYWORD_TOP_N = 30         # 关键词聚合展示数量
-
-# ---------------------------------------------------------------------------
-# 库存清理（prune.py）：淘汰旧帖，防 posts.jsonl 无限膨胀
-#   规则：(帖龄≥半年 且 heat<PRUNE_HEAT_LOW) 或 (帖龄≥1年) 或 (heat<PRUNE_HEAT_MIN)
-#   无热度源（NO_HEAT_SOURCES）：按发表日/入库日 ≥ PRUNE_NOHEAT_AGE_DAYS 清。
-# ---------------------------------------------------------------------------
+# --- 库存联合清理（prune.py）---
 PRUNE_AGE_YEAR_DAYS = 365
 PRUNE_AGE_HALF_DAYS = 182
 PRUNE_HEAT_LOW = 10
 PRUNE_HEAT_MIN = 5
 PRUNE_NOHEAT_AGE_DAYS = 365
 
-# ---------------------------------------------------------------------------
-# 发布 / 推送目标（凭证从项目本地 .env 读，见 .env.example）
-# ---------------------------------------------------------------------------
+# --- 周报（weekly_report.py）---
+WEEKLY_WINDOW_DAYS = 7
+WEEKLY_TIMEOUT_SEC = 300
+
+# --- 发布 / 推送目标（凭证从 .env 读）---
 PUBLISH_TARGET = "none"    # none | github_pages | gitlab_pages
 PUSH_PROVIDER = "none"     # none | webhook | feishu
 
 
-def heat_score(score: int, comments: int) -> int:
+def heat_score(score, comments):
     ws, wc = HEAT_WEIGHTS
     return int(score) * ws + int(comments) * wc
 
 
-def github_heat(stars: int, forks: int) -> int:
-    return int(stars) + 3 * int(forks)   # fork 权重更高（代表真实被使用）
+def github_heat(stars, forks):
+    return int(stars) + 3 * int(forks)
 
 
-def ensure_dirs() -> None:
-    for d in (DATA_DIR, RAW_DIR, LOG_DIR, INSIGHTS_DIR, OUT_DIR):
+def ensure_dirs():
+    for d in (DATA_DIR, RAW_DIR, LOG_DIR, INSIGHTS_DIR, WEEKLY_DIR, OUT_DIR):
         os.makedirs(d, exist_ok=True)
+
+
+# ===========================================================================
+# 自定义 TRACK：想追第三个方向（如「AI 编程助手」「AI 医疗」），照抄一个预设块改名，
+# 再把 TRACK 指向它即可。每个预设至少要有 title/domain/insight_focus/modules/sources/lexicon，
+# 以及所启用源对应的 *_queries（hn_queries/x_queries/arxiv_queries/web_cfg…）。
+# ===========================================================================
