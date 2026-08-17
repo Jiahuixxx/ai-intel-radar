@@ -11,7 +11,7 @@
 ![Engine](https://img.shields.io/badge/LLM-claude--p%20%7C%20Anthropic%20API-ff6b4f)
 ![Stars](https://img.shields.io/github/stars/Jiahuixxx/ai-intel-radar?style=social)
 
-**卖点**：多源聚合 · 去重沉淀 · `claude -p` 深度摘要（免 API key）· 跨帖洞察 · 自包含离线看板 · 飞书/webhook 推送 + 周报 · 两个内置方向预设 · 免密源开箱即跑。
+**特点**：多源聚合 · 去重沉淀 · `claude -p` 深度摘要（免 API key）· 跨帖洞察 · 自包含离线看板 · 飞书/webhook 推送 + 周报 · 两个内置方向预设 · 免密源开箱即跑。
 
 [产品预览](#产品预览) · [功能](#功能) · [为什么要一个雷达](#为什么要一个雷达) · [数据源](#数据源) · [架构](#架构) · [快速开始](#快速开始) · [接入 AI](#接入-ai摘要引擎) · [实测数据](#实测数据) · [运维](#运维规则)
 
