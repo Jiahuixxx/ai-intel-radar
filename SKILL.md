@@ -152,7 +152,7 @@ ai-intel-radar/
 ## 安装（给别人用）
 
 ```bash
-git clone <repo-url> ~/.claude/skills/ai-intel-radar
+git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.claude/skills/ai-intel-radar
 ```
 
 装好后在 Claude Code 里说「帮我搭个 AI 量化/AI 助手 竞品情报雷达」，Claude 会读本 SKILL.md 并按上面 5 步实例化。

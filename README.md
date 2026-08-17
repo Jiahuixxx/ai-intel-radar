@@ -27,7 +27,7 @@ AI 赛道每天都有新产品、新论文、新开源项目、社区里新的�
 
 ```bash
 # 1. 作为 Claude Code skill 安装
-git clone <repo-url> ~/.claude/skills/ai-intel-radar
+git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.claude/skills/ai-intel-radar
 
 # 2. 脚手架一个实例并选方向
 bash ~/.claude/skills/ai-intel-radar/scripts/new_pipeline.sh ~/my-radar ai-trading
@@ -39,6 +39,11 @@ cd ~/my-radar && bash run.sh
 前置：Python 3.9+、本机装了 Claude Code（提供 `claude -p`）。**免密源无需任何 API key。**
 `reddit / x / tradingview / quantconnect / 小红书 / csdn` 需要本机 [AnySearch CLI]；`discord` 需自建 bot（进阶，见 `template/fetch_discord.py`）。
 装好后也可直接在 Claude Code 里说「帮我搭个 AI 量化竞品情报雷达」，Claude 会读 `SKILL.md` 自动实例化。
+
+> **不用 Claude Code 也能用。** 流水线本身是纯 Python 脚本、与 agent 无关——任何能跑 Python 的机器 `cp -r template ~/my-radar && cd ~/my-radar && bash run.sh` 就能跑。唯一和 Claude Code 绑定的是**摘要引擎 `claude -p`**（复用其登录态、免 API key）。
+> - 机器上有 `claude` CLI（哪怕你主力用别的 agent）→ 直接可用。
+> - 没有 `claude` CLI → 把摘要引擎换成 Anthropic API（或任意 LLM），改 `summarize.py`/`insights.py`/`weekly_report.py` 里的 `_call_claude` 约 10 行，见 [`references/operations.md`](references/operations.md) §9。
+> - 想让**别的 agent**（Cursor / Codex / Gemini CLI 等）把它当"skill"自动识别 → clone 进该 agent 的 skills 目录（如 `.cursor/skills/`、`~/.codex/…/skills`）。`SKILL.md` 用的是通用 [Agent Skills](https://agentskills.io) 规范，但能否自动触发取决于该 agent 的支持程度。
 
 ## 一次运行你会得到什么
 
@@ -136,7 +141,7 @@ Each preset bundles theme wording, content modules, enabled sources, per-source 
 
 ```bash
 # 1. Install as a Claude Code skill
-git clone <repo-url> ~/.claude/skills/ai-intel-radar
+git clone https://github.com/Jiahuixxx/ai-intel-radar.git ~/.claude/skills/ai-intel-radar
 
 # 2. Scaffold an instance and pick a track
 bash ~/.claude/skills/ai-intel-radar/scripts/new_pipeline.sh ~/my-radar ai-trading
@@ -146,6 +151,8 @@ cd ~/my-radar && bash run.sh
 ```
 
 Prerequisites: Python 3.9+, Claude Code (`claude -p`). Free sources need no API key. `reddit/x/tradingview/quantconnect/xiaohongshu/csdn` need the AnySearch CLI; `discord` needs a self-hosted bot (advanced).
+
+> **You don't need Claude Code.** The pipeline is plain agent-agnostic Python — any machine with Python can `cp -r template ~/my-radar && cd ~/my-radar && bash run.sh`. The only Claude-Code-specific piece is the **summary engine `claude -p`** (reuses its login, no API key). No `claude` CLI? Swap the engine to the Anthropic API (or any LLM) — ~10 lines in `_call_claude` across `summarize.py`/`insights.py`/`weekly_report.py`, see [`references/operations.md`](references/operations.md) §9. To have **another agent** (Cursor / Codex / Gemini CLI) auto-discover it as a skill, clone into that agent's skills dir (e.g. `.cursor/skills/`); `SKILL.md` follows the common [Agent Skills](https://agentskills.io) spec, though auto-triggering depends on the agent.
 
 ## Field-tested numbers
 
