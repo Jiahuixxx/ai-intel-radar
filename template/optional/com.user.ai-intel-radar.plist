@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  LaunchAgent 模板：主流水线，每周一/三/五 09:00 跑 run.sh。默认不加载。
+  启用：
+    1) 把 __RUN_SH__ 换成本实例 run.sh 的绝对路径，__DIR__ 换成实例目录绝对路径
+    2) cp 到 ~/Library/LaunchAgents/ 后：launchctl load ~/Library/LaunchAgents/com.user.ai-intel-radar.plist
+  详见 ../../references/scheduling.md
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.user.ai-intel-radar</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>__RUN_SH__</string>
+    </array>
+
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict><key>Weekday</key><integer>1</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Weekday</key><integer>3</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
+        <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>9</integer><key>Minute</key><integer>0</integer></dict>
+    </array>
+
+    <key>RunAtLoad</key>
+    <false/>
+
+    <key>StandardOutPath</key><string>__DIR__/data/logs/launchd.out.log</string>
+    <key>StandardErrorPath</key><string>__DIR__/data/logs/launchd.err.log</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>AIR_OPEN</key><string>0</string>
+    </dict>
+</dict>
+</plist>

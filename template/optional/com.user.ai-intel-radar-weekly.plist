@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  LaunchAgent 模板：周报，每周五 14:00 跑 run_weekly.sh。默认不加载。
+  启用：把 __RUN_WEEKLY_SH__ 换成本实例 run_weekly.sh 绝对路径，__DIR__ 换成实例目录，
+        cp 到 ~/Library/LaunchAgents/ 后 launchctl load。详见 ../../references/scheduling.md
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.user.ai-intel-radar-weekly</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>__RUN_WEEKLY_SH__</string>
+    </array>
+
+    <key>StartCalendarInterval</key>
+    <dict><key>Weekday</key><integer>5</integer><key>Hour</key><integer>14</integer><key>Minute</key><integer>0</integer></dict>
+
+    <key>RunAtLoad</key>
+    <false/>
+
+    <key>StandardOutPath</key><string>__DIR__/data/logs/launchd_weekly.out.log</string>
+    <key>StandardErrorPath</key><string>__DIR__/data/logs/launchd_weekly.err.log</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key><string>/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>AIR_OPEN</key><string>0</string>
+    </dict>
+</dict>
+</plist>

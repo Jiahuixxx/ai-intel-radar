@@ -17,7 +17,10 @@
 
 ## macOS —— launchd
 
-存成 `~/Library/LaunchAgents/com.user.ai-intel-radar.plist`，改掉 `<项目路径>`：
+> 现成模板：`template/optional/com.user.ai-intel-radar.plist`（主流水线）与 `...-weekly.plist`（周报）。
+> 把 `__RUN_SH__`/`__RUN_WEEKLY_SH__`/`__DIR__` 换成绝对路径，cp 到 `~/Library/LaunchAgents/` 再 `launchctl load` 即可。
+
+或手写，存成 `~/Library/LaunchAgents/com.user.ai-intel-radar.plist`，改掉 `<项目路径>`：
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>

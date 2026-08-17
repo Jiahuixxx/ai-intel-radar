@@ -67,6 +67,12 @@ def _meta_line(p: dict) -> str:
                 f"| 语言 {eng.get('language') or '?'} | topics: {', '.join((eng.get('topics') or [])[:8])}")
     if src == "reddit":
         return f"来源: {label} r/{p.get('channel','')} | 赞 {p.get('score',0)} | 评论 {p.get('comments',0)}"
+    if src == "x":
+        return (f"来源: {label} | 作者 @{(p.get('author') or '').lstrip('@')} | 赞 {eng.get('likes',0)} "
+                f"转 {eng.get('retweets',0)} 评 {eng.get('replies',0)} 浏览 {eng.get('views',0)}")
+    if src == "arxiv":
+        return (f"来源: {label} 论文 | 作者 {p.get('author','')} "
+                f"| 类目 {', '.join((eng.get('categories') or [])[:4])} | 发表 {p.get('created_est','')}")
     if src == "rss":
         return f"来源: {label} · {p.get('channel','')} | 发布 {p.get('created_est','')}"
     ch = p.get("channel", "")

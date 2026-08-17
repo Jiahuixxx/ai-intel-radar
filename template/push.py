@@ -173,6 +173,10 @@ def _feishu_card(day, stat, insight, posts, url):
         rows = "\n".join(f"{i}. [{(p.get('title') or '')[:56]}]({p.get('url')})　🔥{p.get('heat',0)}"
                          for i, p in enumerate(posts[:TOP_POSTS], 1))
         el += [{"tag": "hr"}, {"tag": "div", "text": {"tag": "lark_md", "content": f"**🔥 热帖**\n{rows}"}}]
+    focus = (insight or {}).get("focus_insights", (insight or {}).get("platform_insights", []))[:TOP_FOCUS]
+    if focus:
+        lines = "\n".join(f"▸ {p.get('point','')}" for p in focus)
+        el += [{"tag": "hr"}, {"tag": "div", "text": {"tag": "lark_md", "content": f"**🏗️ {C.INSIGHT_FOCUS}**\n{lines}"}}]
     if url:
         el.append({"tag": "action", "actions": [{"tag": "button", "type": "primary",
                    "text": {"tag": "plain_text", "content": "📊 打开完整看板"}, "url": url}]})

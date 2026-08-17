@@ -495,6 +495,10 @@ function render() {{
       metaLine = `<b>${{srcLabel}}</b> · ${{esc(p.author)}} · ⭐${{eng.stars||0}} 🍴${{eng.forks||0}} · ${{esc(eng.language||'')}}`;
     }} else if (src === 'reddit') {{
       metaLine = `<b>${{srcLabel}}</b> · ${{esc(p.channel)}} · u/${{esc(p.author)}} · 👍${{p.score||0}} 💬${{p.comments||0}}`;
+    }} else if (src === 'x') {{
+      metaLine = `<b>${{srcLabel}}</b> · @${{esc((p.author||'').replace('@',''))}} · 👍${{eng.likes||0}} 🔁${{eng.retweets||0}} 💬${{eng.replies||0}} 👁${{eng.views||0}}`;
+    }} else if (src === 'arxiv') {{
+      metaLine = `<b>${{srcLabel}}</b> · ${{esc(p.author||'')}} · ${{esc(p.channel||'')}}`;
     }} else {{
       metaLine = `<b>${{srcLabel}}</b>` + (p.channel ? ` · ${{esc(p.channel)}}` : '');
     }}

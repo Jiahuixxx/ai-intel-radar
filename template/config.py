@@ -33,6 +33,9 @@ TRACKS = {
         "modules": ["AI量化/策略", "Agentic交易", "量化工具/平台", "痛点/风险"],
         # 免密核心源 hn/arxiv/github 无需任何配置即可跑；reddit/x/tv/qc 需 AnySearch CLI
         "sources": ["hn", "arxiv", "github", "reddit", "x", "tradingview", "quantconnect"],
+        # reddit 频道白名单：命中即判相关（绕过词表），提升这些高信噪版块的召回
+        "reddit_allowlist": ["algotrading", "quant", "algorithmictrading", "quanttrading",
+                             "quantfinance", "mltraders", "ai_trading", "reinforcementlearning"],
         "hn_queries": [
             ("AI量化/策略", "AI trading strategy"),
             ("Agentic交易", "agentic trading LLM agent"),
@@ -64,9 +67,11 @@ TRACKS = {
             ("量化工具/平台", '(abs:backtesting OR abs:"limit order book" OR abs:"trading system") AND (cat:q-fin.TR OR cat:q-fin.CP)'),
             ("AI量化/策略", '(abs:"large language model" OR abs:"LLM") AND (abs:trading OR abs:financial OR abs:portfolio)'),
         ],
-        "web_cfg": {   # AnySearch general site: 搜索；无互动数据（NO_HEAT）
-            "tradingview": [("量化工具/平台", "strategy backtest results"), ("AI量化/策略", "AI machine learning strategy")],
-            "quantconnect": [("量化工具/平台", "LEAN backtesting data"), ("Agentic交易", "machine learning trading algorithm")],
+        "web_cfg": {   # AnySearch general `site:<域>` 搜索；无互动数据（NO_HEAT）。{源名:{site,queries}}
+            "tradingview": {"site": "tradingview.com/scripts", "queries": [
+                ("量化工具/平台", "strategy backtest results"), ("AI量化/策略", "AI machine learning strategy")]},
+            "quantconnect": {"site": "quantconnect.com/forum", "queries": [
+                ("量化工具/平台", "LEAN backtesting data"), ("Agentic交易", "machine learning trading algorithm")]},
         },
         "lexicon": [
             "algo trading", "algorithmic trading", "quant", "quantitative", "systematic trading",
@@ -92,6 +97,8 @@ TRACKS = {
         "insight_focus": "对做 C 端 AI 助手/金融 Agent 产品的启示",
         "modules": ["AI助手/工具", "C端AI功能", "AI金融/Agent", "痛点/需求"],
         "sources": ["hn", "rss", "arxiv", "github", "reddit", "x", "xiaohongshu", "csdn"],
+        "reddit_allowlist": ["artificial", "artificialintelligence", "machinelearning", "localllama",
+                             "singularity", "openai", "chatgpt", "chatgptcoding", "aiassistants"],
         "hn_queries": [
             ("AI助手/工具", "AI assistant app"),
             ("C端AI功能", "AI copilot consumer product"),
@@ -120,9 +127,11 @@ TRACKS = {
             ("AI助手/工具", '(abs:"LLM agent" OR abs:"personal assistant" OR abs:"conversational agent") AND (abs:user OR abs:application)'),
             ("AI金融/Agent", '(abs:"financial" OR abs:"finance") AND (abs:"large language model" OR abs:"LLM agent" OR abs:"advisor")'),
         ],
-        "web_cfg": {
-            "xiaohongshu": [("C端AI功能", "AI 助手 工具 推荐"), ("AI金融/Agent", "AI 理财 助手")],
-            "csdn": [("AI助手/工具", "AI agent 应用 实践"), ("AI金融/Agent", "金融 大模型 agent")],
+        "web_cfg": {   # {源名:{site,queries}}
+            "xiaohongshu": {"site": "xiaohongshu.com", "queries": [
+                ("C端AI功能", "AI 助手 工具 推荐"), ("AI金融/Agent", "AI 理财 助手")]},
+            "csdn": {"site": "csdn.net", "queries": [
+                ("AI助手/工具", "AI agent 应用 实践"), ("AI金融/Agent", "金融 大模型 agent")]},
         },
         "lexicon": [
             "ai assistant", "ai copilot", "copilot", "ai agent", "llm agent", "chatbot",
@@ -215,7 +224,7 @@ def x_heat(likes, retweets, replies, bookmarks, views):
 
 # --- 频道白/黑名单（reddit）+ 反垃圾源 ---
 ALLOWLIST_SOURCES = ["reddit"]
-CHANNEL_ALLOWLIST = set()
+CHANNEL_ALLOWLIST = set(_T.get("reddit_allowlist", []))   # 从当前 TRACK 预设取
 CHANNEL_BLOCKLIST = set()
 SPAM_SOURCES = ["x"]
 SPAM_TERMS = X_SPAM_TERMS
@@ -223,7 +232,7 @@ SPAM_TERMS = X_SPAM_TERMS
 # --- 过滤阈值 ---
 HEAT_WEIGHTS = (1, 2)          # heat = score + 2*comments
 MIN_HEAT = 20
-MIN_COMMENTS_FLOOR = 0
+MIN_COMMENTS_FLOOR = 2     # reddit 评论下限：保证有讨论可摘要，剔除零讨论水帖（原项目=3）
 SOURCE_MIN_HEAT = {"hn": HN_MIN_POINTS, "reddit": 20, "x": X_MIN_HEAT}
 SOURCE_MIN_VIEWS = {"x": X_MIN_VIEWS}   # 浏览量下限（仅对有 views 的源）
 
