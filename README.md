@@ -4,7 +4,7 @@
 
 一个配置驱动的 **Claude Code skill**：抓取任意社区/信息源的精华热帖 → LLM 深度摘要打标 → 每日日报 + 可交互 HTML 看板。改一个 `config.py` 就能换主题、换社区。
 
-实测：默认 **Hacker News + RSS** 拉到 132 篇真实帖 · `claude -p` 深度摘要（①要点 ②讨论 ③结论）· 跨帖洞察（4 聚类/6 痛点/5 启示）· 自包含看板 —— **零凭证、无需 API key，5 分钟跑通**。
+实测（一个量化社区看板实例，无人值守运行约 19 天）：**7 个数据源 · 4,538 篇原始抓取过滤成 1,083 篇精华 · 983 篇 `claude -p` 深度摘要 · 10 份每日洞察 + 3 份周报 · 单文件看板 1.5MB · 摘要零 API key 费用**。默认 HN+RSS 开箱即跑，5 分钟出第一版看板。
 
 ## 关注一个社区，累的从来不是"找内容"
 
@@ -45,6 +45,35 @@ cd ~/my-digest && bash run.sh
 - 摘要按 ①②③ 结构化展开、浅/深色切换、一键重置
 
 **`data/posts.jsonl`** —— 累积数据源（按 id 去重的唯一真源，供二次加工）。
+
+## 实测数据
+
+下面这份成绩单来自用它跑的一个**量化交易社区看板**实例（7 源、周一/三/五 09:00 无人值守，约 19 天）：
+
+| 指标 | 数值 |
+|---|---|
+| 数据源 | **7**（Reddit · X · GitHub · arXiv · EliteTrader · QuantConnect · TradingView） |
+| 原始抓取 → 入库精华 | **4,538 → 1,083**（过滤僵尸 / 跑题 / 重复） |
+| LLM 深度摘要 | **983 篇**（约 91%，①要点 ②讨论 ③结论 + 打标） |
+| 自动运行 | **11 次**（launchd 定时，跨 19 天） |
+| 每日洞察 / 周报 | **10 份 / 3 份**（跨帖聚类 + 痛点 + 趋势 + 启示） |
+| 内容时间跨度 | 发帖估算 **2025-08 → 2026-08**（约 1 年，靠帖 ID 反推 + 真实发布日） |
+| 分类分布 | 策略分享 532 · 平台工具 467 · AI量化 412 · 痛点 402 |
+| 自动聚合 | **3,459** 种关键词 · **1,436** 种标签（看板可点选筛选） |
+| 看板 | 单个**自包含 html ~1.5MB**，离线可开、可直接托管 |
+| 摘要成本 | 本机 `claude -p`，**无 API key 账单** |
+
+**它替代了什么**：
+
+| | 这套流水线 | 手动刷社区 |
+|---|---|---|
+| 覆盖 | 7 源自动聚合、去重、沉淀 | 靠记忆，总有遗漏 |
+| 每天耗时 | 无人值守；看板 3 分钟读完当天精华 | 1+ 小时翻帖 |
+| 摘要 | 每帖 LLM ①②③ 结构化 + 标签 | 无 / 凭印象 |
+| 趋势 | 跨帖聚类 + 趋势图长期沉淀 | 单点信息，串不起来 |
+| 成本 | `claude -p`，无 API key 费用 | 你的时间 |
+
+> 换个 `config.py`，同一套代码就能给「独立开发者」「某开源项目社区」「行业新闻」等任意主题跑出同样的成绩单。
 
 ## 支持的数据源
 
@@ -132,7 +161,7 @@ MIT，见 [LICENSE](LICENSE)。
 
 A config-driven **Claude Code skill** that crawls any community / feed for its top posts → deep LLM summaries → a daily digest plus a self-contained interactive HTML dashboard. Change one `config.py` to retarget any topic or community.
 
-Field-tested: default **Hacker News + RSS** pulled 132 real posts · `claude -p` deep summaries (①key points ②discussion ③takeaway) · cross-post insights (4 clusters / 6 pain points / 5 takeaways) · self-contained dashboard — **zero credentials, no API key, runs in 5 minutes.**
+Field-tested (a quant-community dashboard instance, unattended for ~19 days): **7 sources · 4,538 raw posts filtered down to 1,083 highlights · 983 `claude -p` deep summaries · 10 daily insight reports + 3 weekly reports · a single 1.5 MB dashboard file · zero API-key cost for summaries.** The default HN+RSS setup runs out of the box — first dashboard in 5 minutes.
 
 ## The hard part of following a community isn't finding content
 
@@ -162,6 +191,24 @@ Prerequisites: Python 3.9+, Claude Code installed (provides `claude -p`). **Defa
 - **`out/digest_<date>.md`** — a table of the day's new posts (title · source · module · ①/②/③ summary · keywords · tags · posted · link · engagement).
 - **`out/dashboard.html`** — a self-contained, offline, hostable dashboard: top **daily-insight card** (overview + clusters with linked posts + pain points + trends + takeaways), a run-trend sparkline, filter chips (source / module / tag / keyword), search, multiple sort orders, structured ①②③ summaries, light/dark toggle.
 - **`data/posts.jsonl`** — the deduplicated cumulative source of truth.
+
+## Field-tested numbers
+
+From a **quant-trading community dashboard** instance built with this skill (7 sources, unattended on a Mon/Wed/Fri 09:00 schedule, ~19 days):
+
+| Metric | Value |
+|---|---|
+| Sources | **7** (Reddit · X · GitHub · arXiv · EliteTrader · QuantConnect · TradingView) |
+| Raw fetched → ingested highlights | **4,538 → 1,083** (dead / off-topic / duplicate filtered) |
+| LLM deep summaries | **983** (~91%, ①points ②discussion ③takeaway + tags) |
+| Automated runs | **11** (launchd schedule, across 19 days) |
+| Daily insights / weekly reports | **10 / 3** (cross-post clusters + pain points + trends + takeaways) |
+| Content time span | posts est. **2025-08 → 2026-08** (~1 year) |
+| Auto-aggregated | **3,459** keywords · **1,436** tags (clickable filters) |
+| Dashboard | one **self-contained ~1.5 MB html**, offline, hostable |
+| Summary cost | local `claude -p`, **no API-key bill** |
+
+Swap `config.py` and the same code produces the same kind of scorecard for indie-hackers, an OSS project's community, industry news — any topic.
 
 ## Data sources
 
